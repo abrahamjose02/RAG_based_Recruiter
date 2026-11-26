@@ -39,7 +39,12 @@ export function validate<T extends RequestParts>(schema:ZodType<T>){
             req.params = result.data.params as typeof req.params
         }
         if(result.data.query){
-            req.query = result.data.query as typeof req.query
+            // Express 5 exposes the original query through a getter on the request prototype.
+            Object.defineProperty(req, "query", {
+                value: result.data.query,
+                configurable: true,
+                writable: true,
+            });
         }
         next();
     }

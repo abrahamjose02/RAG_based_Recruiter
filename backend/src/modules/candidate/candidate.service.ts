@@ -1,5 +1,5 @@
 import { AppError } from "../../errors/app-error";
-import { removeCandidateVectors } from "../../ai/services/indexing";
+import { vectorRepository } from "../../ai/repositories/vector.repositories";
 import type { CreateCandidateInput,UpdateCandidateInput } from "./candidate.schema";
 import { candidateRepository, type CandidateQueryFilter, type FindManyOptions } from "./candidate.repository";
 
@@ -92,7 +92,7 @@ class CandidateService{
     if (!candidate) {
         throw new AppError("Candidate not found", 404);
       }
-      await removeCandidateVectors(id)
+      await vectorRepository.deleteByCandidateId(id)
       return candidate;
     }
 

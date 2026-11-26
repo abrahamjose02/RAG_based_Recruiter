@@ -1,360 +1,123 @@
 # Recruiter AI Talent Platform — Product Reference
 
-Living architecture and product source of truth for this repository.
-
-This product is **YMinds.ai’s Recruiter AI service**: one shared talent pool loaded by in-house recruiters. Recruiter AI search (later) is public and returns about five people to view without login.
-
 | Field | Value |
 | --- | --- |
-| Last updated | 2026-09-21 |
+| Last updated | 2026-11-26 |
 | Status | MVP in progress |
 | Operator | YMinds.ai |
-| Primary users | In-house recruiters (JWT: upload / edit / list). Anonymous users (later Recruiter AI top-5) |
-| Goal | Shared talent database + grounded Recruiter AI search |
-| Current slice | Global candidate by email; dual vectors; login is in-house only. No client accounts. `GET /candidates` stays authenticated. |
+| Audience | In-house recruiters and anonymous talent search users |
+| Product | A shared candidate directory and natural-language search over indexed resumes |
 
----
+## 1. Product vision and actors
 
-## How to maintain this document
+- **Public search users** ask about skills, experience, location, roles, or domains. They get an answer grounded in the indexed resumes and can view up to five matching resume profiles per search.
+- **In-house recruiters** sign in to manage the candidate directory, submit resumes for indexing, and inspect processing history.
+- **Candidates** are directory records. The product has no candidate or client accounts.
+- **Organizations** group recruiter accounts and identify the organization in resume storage keys. Candidates and public vectors belong to one shared pool.
 
-When application behavior changes, update:
+## 2. Implementation snapshot
 
-1. **Implementation snapshot**
-2. **Capability status**
-3. **Domain objects**
-4. **Pipelines**
-5. **Deviations**
-6. **Changelog**
+| Area | Location | Current behavior |
+| --- | --- | --- |
+| Public frontend | `frontend/app/page.tsx` | Natural-language search, grounded answer, and expandable resume profiles |
+| Staff frontend | `frontend/app/staff/page.tsx` | Recruiter login, candidate CRUD, and resume submission and history |
+| API client | `frontend/lib/` | Typed JSON clients using `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:5000` |
+| Express app | `backend/src/app.ts` | API mounted under `/api/v1` |
+| Staff identity | `backend/src/modules/recruiter/` and `organization/` | Organization grouping and recruiter JWTs |
+| Candidate directory | `backend/src/modules/candidate/` | Global, email-unique records in MongoDB |
+| Resume ingest | `backend/src/modules/resume/` | Manifest records, in-process parsing and indexing, status history |
+| Recruiter AI | `backend/src/modules/search/` and `backend/src/ai/` | Query understanding, semantic retrieval, ranking, and grounded answers |
+| Vector store | `docker-compose.yml` and `backend/src/ai/infrastructure/qdrant.ts` | Qdrant collection created on API startup |
 
-Status values: `planned` / `in progress` / `done` / `deferred`.
+### Frontend routes
 
----
+| Route | Access | Workflow |
+| --- | --- | --- |
+| `/` | Anonymous | Search with a 3–2,000 character query. Read the answer and expand the matching profiles. The UI displays professional profile fields. The search API also returns email and phone when available. |
+| `/staff` | Recruiter JWT for workspace data | Sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
+| `/staff` · Candidates | Recruiter JWT | Filter and paginate the directory, view profiles and linked source resumes, and create, edit, or delete a candidate. |
+| `/staff` · Resumes | Recruiter JWT | Select PDF or DOCX files, review or correct extracted text, submit manifests, and inspect processing status and parsed details. History can show the signed-in recruiter's submissions or all submissions. |
 
-## 1. Product vision
-
-YMinds.ai in-house recruiters load the talent pool (login required). Recruiter AI is **open**: anyone can search and see about **five** matching candidates without credentials. The full candidate list API is **not** public.
-
-```text
-In-house recruiter (JWT)
-  → Upload resumes / edit candidate fields
-  → Parse (TypeScript AI)
-  → Create or attach Candidate by email
-  → Chunk resume + candidate profile
-  → Embed + Qdrant (one global index)
-Anyone (no login)
-  → Recruiter AI search (later)
-  → Top ~5 candidates + those profiles
-```
-
-The differentiator is the **Recruiter AI search experience** over YMinds’ indexed pool.
-
-Target queries (same as before): Node.js in Bangalore with 5+ years, AWS/Kafka, fintech, previous employers, GenAI, employment stability, product companies, compare top five, backend architecture, company switches, SaaS domain.
-
-Recruiter AI must use **only facts from the indexed YMinds talent pool**.
-
----
-
-## 2. Actors
-
-### In-house recruiter
-
-JWT login. Can upload resumes, create/edit/delete candidates, list the full pool, list source resumes, and use Recruiter AI.
-
-### Anonymous Recruiter AI user
-
-No account, no session. When the search API exists: natural-language search and **view of those top ~5 results only**. Cannot call `GET /candidates` to browse the pool. Cannot upload or edit.
-
-### Candidate
-
-No candidate login. `Candidate` is an internal person record in the YMinds pool.
-
----
+The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Account and organization provisioning use the backend API as described in the repository README.
 
 ## 3. Domain objects
 
-| Entity | Role | Store |
+| Entity | Store | Fields and relationships |
 | --- | --- | --- |
-| Recruiter | In-house authenticated user | MongoDB |
-| Organization | Optional login grouping for in-house staff. **Not** a talent tenant | MongoDB |
-| Resume | Source document uploaded by a YMinds recruiter | MongoDB metadata + S3 (planned) |
-| Candidate | Global person, unique by email | MongoDB |
-| Job / Shortlist / Conversation | Later | MongoDB |
+| Recruiter | MongoDB | Organization ID, email, name, role, password hash, and active state |
+| Organization | MongoDB | Staff account grouping |
+| Candidate | MongoDB | Unique email, name, phone, location, skills, years of experience, current role, summary, work history, education, salary fields, notice period, source, and optional source resume links |
+| Resume | MongoDB | Recruiter and organization IDs, optional candidate ID, original filename, storage key, MIME type, byte size, extracted text, parsed profile, status, indexed chunk count, and processing error |
+| Qdrant point | Qdrant | Resume chunk text and vector, resume ID, chunk type, filter fields, embedding version, and optional uploader ID |
 
-Talent (Candidate, Resume content, Qdrant) is **one pool**. Organization does not partition people or vectors.
+Candidate identity is the normalized email. Candidate CRUD is independent of resume ingest. The schema supports a last working day with the serving notice period option, which requires a date. The backend PATCH schema currently requires a value to replace an existing salary or notice period.
 
-### Ownership
+## 4. API contract
 
-| Entity | `organizationId` | `recruiterId` | `candidateId` |
-| --- | --- | --- | --- |
-| Recruiter | Login org for in-house staff | N/A | N/A |
-| Resume | Audit: uploader’s org. Not a search tenant | Who uploaded | Set after parse when name+email exist |
-| Candidate | **None** | None | Unique `email`. `sourceResumeIds` grows with resumes |
-| Qdrant point | **None** as search tenant | Optional `uploaded_by_recruiter_id` | Required `candidate_profile_id` |
+All paths below are relative to `/api/v1`. Responses use a JSON envelope with `success` and either `data` or `error`.
 
-No client recruiter records or sessions. Write and full-list APIs require an in-house JWT. Recruiter AI search (later) has no auth.
-
----
-
-## 4. Candidate Profile
-
-One person in the pool. Identity = **email**.
-
-No `organizationId`. Do not append org IDs when another resume arrives.
-
-```json
-{
-  "_id": "candidate_123",
-  "name": "Rahul Sharma",
-  "email": "rahul@example.com",
-  "phone": "+91...",
-  "location": { "city": "Bangalore", "state": "Karnataka", "country": "India" },
-  "skills": ["Node.js", "AWS", "Kafka", "MongoDB"],
-  "totalExperienceYears": 6.5,
-  "currentRole": "Senior Backend Engineer",
-  "professionalSummary": "...",
-  "experience": [],
-  "education": [],
-  "source": "resume_upload",
-  "sourceResumeIds": ["resume_456"],
-  "createdAt": "...",
-  "updatedAt": "..."
-}
-```
-
-Dedup: match email. If missing → create. If present → `$addToSet` `sourceResumeIds` and refresh profile from the latest parse.
-
----
-
-## 5. Resume
-
-YMinds in-house upload. Manifest API (extracted text + storage key). Status: `uploaded` → `processing` → `parsed` → `indexing` → `ready` | `failed`.
-
-Storage key layout may use `organizations/{ymindsOrgId}/resumes/...` as S3 prefix for the operator. That is not client tenancy.
-
----
-
-## 6. System architecture
-
-```text
-     In-house portal (JWT)              Recruiter AI (public, later)
-     upload / edit / full list          search → top 5 view
-            \                            /
-             \                          /
-                    Express API
-                 ┌─────────┼─────────┐
-                 ▼         ▼         ▼
-             MongoDB    JWT auth    src/ai
-             (pool)     (writes)    parse / chunk / embed
-                                         ▼
-                                   Qdrant (one index)
-                                         ▼
-                              Recruiter AI retrieval
-```
-
-### Responsibility split
-
-| Layer | Owns | Must not own |
+| Endpoint | Auth | Behavior |
 | --- | --- | --- |
-| In-house portal | Login, upload, candidate edit, full list | Embeddings, ranking |
-| Recruiter AI UI | Public search + those 5 profiles | Resume upload, `GET /candidates` list |
-| Node domain | Auth for in-house staff, candidate/resume CRUD, ingest | Vector internals |
-| Node `src/ai` | Hybrid parse, resume+candidate chunking, embed, index, search helper | Auth, Mongo SoT |
-| MongoDB | People and resume metadata | Dense vectors |
-| Qdrant | Chunks and embeddings | Recruiter accounts |
-| S3 | Original files | Parsed profiles |
+| `GET /health` | Public | Process health |
+| `POST /search` | Public | Takes `{ "query": "..." }` and returns `{ "answer": "...", "resumes": [...] }` with up to five ranked profiles |
+| `POST /recruiters/login` | Public | Validates credentials and returns a recruiter and JWT |
+| `GET /recruiters/me` | JWT | Returns the active recruiter |
+| `GET /candidates` | JWT | List with name, location city, role, skills, phone, experience and salary ranges, and notice-period filters |
+| `POST /candidates` | JWT | Create a directory record |
+| `GET /candidates/:id`, `PATCH /candidates/:id`, `DELETE /candidates/:id` | JWT | Read, update, or delete a directory record |
+| `POST /resumes` | JWT | Accepts one to 25 JSON document manifests and starts ingestion |
+| `GET /resumes`, `GET /resumes/:id` | JWT | Paginated history and resume details. The list supports `mine`, `candidateId`, and `recruiterId`. |
+| `POST /recruiters/register` and `/organization` CRUD | Public | Account and organization provisioning exposed by the current API |
+| `GET /recruiters`, `DELETE /recruiters/:id` | JWT | Organization-scoped recruiter lookup and deactivation |
 
----
+## 5. Resume ingestion and indexing
 
-## 7. Frontend
+1. The staff browser extracts text with PDF.js or Mammoth. The recruiter can review or paste text before submitting.
+2. The browser sends a JSON manifest with text, file metadata, a client document ID, and a key shaped like `organizations/{organizationId}/resumes/{documentId}/original.{pdf|docx}`. Each file can be up to 10 MB and the complete request body can be up to 5 MB. Original file bytes stay local.
+3. The API creates resume records and starts ingestion in the Express process. An OpenAI model extracts structured resume fields, which the backend normalizes and validates with Zod.
+4. The indexer deletes earlier points for the same resume ID, chunks the parsed profile, embeds the chunks, and upserts them into Qdrant.
+5. A record goes from `uploaded` through `processing`, `parsed`, and `indexing`. It ends as `ready` when it has indexed chunks, `parsed` when there are zero indexed chunks, or `failed` when processing throws. The staff UI polls recent or active submissions and supports manual refresh.
 
-Stack: **Next.js** (not started). One staff app (login, ingest, edit). Recruiter AI UI is public (search + top-5 view), no client login.
+The default collection is `resume_chunks`, using 1,536-dimensional cosine similarity and `text-embedding-3-small`. The current indexer writes points with `source: resume`. Its `candidate_profile_id` payload field currently carries the resume ID. A manifest can reference an existing candidate, but ingestion does not automatically create or refresh a candidate by parsed email.
 
----
+## 6. Recruiter AI search
 
-## 8. Node.js backend
+1. The backend extracts search criteria and a semantic query using an OpenAI model.
+2. Qdrant retrieves up to 50 resume chunks, with optional city equality, any-skill matching, and a minimum years-of-experience filter.
+3. Ranking groups results by **resume ID**. Weights are semantic similarity 30%, skills 30%, experience 15%, role 10%, company or domain 10%, and preferred skills 5%.
+4. The backend loads the parsed profiles for up to five ranked resumes and requests an answer using those profiles and their retrieved evidence. The prompt asks the model to report missing facts as unavailable.
 
-Stack: Node.js, TypeScript, Express, MongoDB, Mongoose, Zod.
+Multiple resumes for one person can appear as separate results. Changes to candidate directory fields currently have no effect on the public resume index.
 
-```text
-src/modules/
-  recruiter/        # register/login JWT (in-house staff)
-  organization/     # optional staff grouping
-  resume/           # JWT manifest + ingest
-  candidate/        # all routes JWT (including GET list)
-src/ai/             # parse, chunk, embed, Qdrant
-```
-
-All candidate and resume routes use `authMiddleware`. Recruiter AI search (later) will be unauthenticated and return ~5 people.
-
----
-
-## 9. TypeScript AI layer
-
-```text
-backend/src/ai/
-  providers/openai.ts, llm.ts, embeddings.ts
-  infrastructure/qdrant.ts
-  services/contactExtract.ts, resumeParser.ts, chunking.ts, indexing.ts
-  repositories/vector.repository.ts
-```
-
-Hybrid parse: regex owns email/phone; LLM fills the rest; Zod validates `parsedResumeResultSchema`.
-
-Do not use LangChain.
-
----
-
-## 10. Resume ingestion
-
-```text
-YMinds selects resumes
-        ↓
-Frontend extracts text, uploads original (S3 later)
-        ↓
-POST /api/v1/resumes (in-house JWT)
-        ↓
-parseResumeText
-        ↓
-email missing in Mongo → create Candidate + sourceResumeIds
-email exists → attach resumeId, refresh profile
-        ↓
-chunk resume fields + chunk candidate profile
-        ↓
-embed + Qdrant upsert
-        ↓
-status ready
-```
-
-No name+email → stay `parsed`, no candidate, no index.
-
----
-
-## 11. Chunking, embeddings, Qdrant
-
-One collection (`resume_chunks`), 1536-d cosine, `text-embedding-3-small`. Local: `docker compose up -d`.
-
-**Resume chunks:** `PROFILE_SUMMARY`, `SKILLS`, `EXPERIENCE_*`, `EDUCATION_*`. Payload `source: resume`.
-
-**Candidate chunks:** `CANDIDATE_PROFILE`, `CANDIDATE_SKILLS`, `CANDIDATE_EXPERIENCE_*`, `CANDIDATE_EDUCATION_*`. Payload `source: candidate`.
-
-Re-index: delete resume points by `resume_id` + `source=resume`; delete candidate points by `candidate_profile_id` + `source=candidate`; upsert both.
-
-Payload (no org tenant): `source`, `candidate_profile_id`, `resume_id`, `chunk_type`, `text`, `city`, `total_experience_years`, `skills`, `current_role`, `companies`, `embedding_version`, optional `uploaded_by_recruiter_id`.
-
-`vectorRepository.search()` is global (optional city / skills / experience / source filters). Not org-scoped.
-
----
-
-## 12. Recruiter AI search pipeline
-
-Planned HTTP API. Helper already exists.
-
-```text
-Query understanding (LLM → filters + semantic query)
-        ↓
-Qdrant ANN + payload filters (Top-K chunks)
-        ↓
-Aggregate by candidate
-        ↓
-Business ranking → later rerank
-        ↓
-Grounded LLM answer from retrieved facts only
-```
-
-Exact filters: city, `total_experience_years >= N`, company equality. Not org. Not LLM for `6.5 >= 5`.
-
-Ranking weights: semantic 30%, skills 30%, experience 15%, role 10%, company/domain 10%, preferred skills 5%.
-
-Grounding: no invented skills/companies/years; if missing from context, say unavailable.
-
----
-
-## 13. MVP vs later
-
-| # | Item | Status |
-| --- | --- | --- |
-| 1 | In-house recruiter JWT | `done` |
-| 2 | Organization as staff grouping | `done` |
-| 3 | Public Recruiter AI top-5 (no login) | `planned` |
-| 4 | Staff Next.js app | `planned` |
-| 5 | Browser extract + S3 | `planned` |
-| 6 | Manifest + ingest | `done` |
-| 7 | Global candidate by email | `done` |
-| 8 | Resume + candidate vectors | `done` |
-| 9 | Recruiter AI search HTTP | `planned` |
-
-Deferred: hybrid/RRF, jobs, queues, OCR, LangGraph.
-
----
-
-## 14. Engineering principles
-
-Incremental, explicit modules, no framework soup. Scale ingest later with a job queue, not a second AI HTTP service.
-
----
-
-## 15. Implementation snapshot
-
-Snapshot date: **2026-09-21**.
-
-| Area | Location | Notes |
-| --- | --- | --- |
-| Express app | `backend/src/app.ts` | Health, candidates, resumes, organization, recruiters |
-| Env | `backend/src/config/env.ts` | Mongo, JWT, OpenAI, Qdrant |
-| Recruiter | `backend/src/modules/recruiter/` | JWT for in-house staff. No `accountType` |
-| Auth | `auth.middleware.ts` | JWT on candidate and resume routes. No `requireYminds` |
-| Candidate | `backend/src/modules/candidate/` | No `organizationId`; unique email; GET list requires JWT |
-| Resume | `backend/src/modules/resume/` | JWT; ingest create-or-attach by email |
-| AI | `backend/src/ai/` | Hybrid parse; resume+candidate chunks; global Qdrant search helper |
-| Qdrant | `docker-compose.yml` | Collection ensured on bootstrap |
-
-**APIs**
-
-- Recruiters: `POST /register`, `POST /login`, `GET /me`, list/deactivate
-- Candidates: all JWT — `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`
-- Resumes: all JWT — `POST /`, `GET /`, `GET /:id`
-
-### Next slice
-
-Public Recruiter AI search HTTP API (`vectorRepository.search()`), returning about five candidates to view without login. Do not open `GET /candidates`.
-
-### Known deviations
-
-| Earlier plan | Current product |
-| --- | --- |
-| Every candidate/resume/vector belongs to an organization | One YMinds pool. Org is login account only |
-| Unique `{ organizationId, email }` | Unique email globally |
-| Clients upload their own talent | Only in-house recruiters upload |
-| Client login + `accountType` | Removed. Recruiter AI (later) is public top-5; full list stays JWT |
-| Qdrant filter `organization_id` | Global search; optional `uploaded_by_recruiter_id` |
-
----
-
-## 16. Capability status
+## 7. Capability status
 
 | Capability | Status |
 | --- | --- |
-| Recruiter authentication | `done` (in-house JWT) |
-| Operator vs client `accountType` | `deferred` / removed |
-| Client sessions | `deferred` |
-| Organization grouping | `done` |
-| Staff frontend | `planned` |
-| Candidate CRUD | `done` (all JWT, including GET list) |
-| Resume ingest | `done` through `ready` |
-| Structured parse | `done` |
-| Candidate dedup by email | `done` |
-| Resume + candidate embeddings | `done` |
-| Qdrant global index | `done` |
-| Semantic search HTTP (public top-5) | `planned` |
-| Grounded Recruiter AI | `planned` |
-| S3 / OCR / queues / jobs | `deferred` or `planned` as above |
+| Public search API and UI with up to five resume profiles | Done |
+| Grounded answer from retrieved resumes | Done |
+| Recruiter login and authenticated staff workspace | Done |
+| Global candidate CRUD and filtering | Done |
+| Browser PDF and DOCX extraction with text review | Done |
+| Resume manifest submission, processing history, and details | Done |
+| Resume chunk embeddings and global Qdrant search | Done |
+| Automatic candidate linking by email and candidate profile embeddings | Planned |
+| Original file storage and OCR | Planned |
+| Durable ingestion queue, jobs, shortlists, and conversations | Deferred |
 
----
+## 8. Deviations from the earlier reference
 
-## 17. Changelog
+| Earlier reference | Current implementation |
+| --- | --- |
+| Public search and staff frontend were planned | Both have web routes backed by the Express API |
+| Ingestion automatically creates or attaches a candidate by email | Ingestion processes resume records. Candidate CRUD is separate. |
+| Resume and candidate points share one index | The active write and retrieval paths use resume points. |
+| Search groups chunks by candidate | Search groups chunks by resume ID. |
+| Regex extracts email and phone | An OpenAI model extracts the contact fields and the backend validates them. |
+| Missing name or email prevents indexing | Indexing depends on whether the parsed resume produces embeddable chunks. |
 
-- **2026-09-05** — Created this reference.
-- **2026-09-18** — JWT, org module, resume manifest, Python parse client (later removed).
-- **2026-09-21** — TypeScript AI in Express; Qdrant ingest.
-- **2026-09-21** — Product model: YMinds operator vs client consumers. Candidate is a global person (email). Organization is not a talent tenant. Resume and candidate chunks share one Qdrant index. `accountType` gates write APIs.
-- **2026-09-21** — Removed `accountType` and client sessions. Login is in-house recruiters only. `GET /candidates` stays JWT. Recruiter AI (later) is unauthenticated and shows about five search results.
+## 9. Changelog
+
+- **2026-09-05** — Created the product reference.
+- **2026-09-18** — Added recruiter JWTs, the organization module, and resume manifests.
+- **2026-09-21** — Moved AI processing into Express. Defined the global YMinds.ai talent pool and removed client sessions.
+- **2026-11-26** — Added public search and recruiter screens, browser text extraction, candidate management, and resume history. Updated the reference to match the resume-based search and current indexing behavior.

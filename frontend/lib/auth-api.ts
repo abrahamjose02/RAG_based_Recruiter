@@ -14,5 +14,8 @@ export function loginRecruiter(email: string, password: string) {
 }
 
 export function getCurrentRecruiter(token: string) {
-  return api<SessionRecruiter>("/api/v1/recruiters/me", { token })
+  return api<Omit<SessionRecruiter, "id"> & { _id: string }>(
+    "/api/v1/recruiters/me",
+    { token }
+  ).then(({ _id, ...recruiter }) => ({ ...recruiter, id: _id }))
 }

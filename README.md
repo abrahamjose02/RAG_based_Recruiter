@@ -2,9 +2,9 @@
 
 Shared talent pool for in-house recruiters, with a public search that answers from indexed resumes only.
 
-Recruiters sign in, submit resume text, and the API parses each resume, creates or updates a candidate by email, and stores embeddings in Qdrant. Anyone can then ask a natural-language question. Search returns a short grounded answer and up to five matching resumes. It does not invent skills, employers, or years that are missing from the indexed pool.
+Recruiters sign in, submit resume text, and the API parses each resume, stores the parsed resume, and indexes its chunks in Qdrant. Anyone can then ask a natural-language question. Search returns a short grounded answer and up to five matching resumes. It does not invent skills, employers, or years that are missing from the indexed pool.
 
-The staff UI is still a Next.js starter. API clients for auth, candidates, resumes, and search already live in `frontend/lib`.
+Open `/` for public search or `/staff` to manage candidates and submit resumes using a recruiter account.
 
 ## Stack
 
@@ -25,9 +25,8 @@ Deeper product rules live in [`docs/PRODUCT_REFERENCE.md`](docs/PRODUCT_REFERENC
 Recruiter (JWT)
   POST /api/v1/resumes          JSON manifest + extracted text
         │
-        ├─ parse (contact fields + LLM, Zod-validated)
-        ├─ create or refresh Candidate by email
-        ├─ chunk resume and candidate profile
+        ├─ parse (LLM output validated by Zod)
+        ├─ chunk the parsed resume
         └─ embed and upsert into Qdrant
               status: uploaded → processing → parsed → indexing → ready | failed
 
@@ -40,11 +39,11 @@ Anyone
         └─ write an answer from those resumes only
 ```
 
-The API does not accept multipart resume files. The client extracts the text and sends a JSON manifest. Original file storage (S3) is not wired up yet; the request still includes a storage key for the planned object path.
+The API does not accept multipart resume files. The staff browser extracts PDF or DOCX text and sends a JSON manifest. Original file storage (S3) is not wired up yet; the request still includes a storage key for the planned object path.
 
 ## Prerequisites
 
-- Node.js 20 or newer
+- Node.js 22.13 or newer
 - Docker, for local Qdrant
 - A MongoDB connection string
 - An OpenAI API key
@@ -165,7 +164,7 @@ curl -s http://localhost:5000/api/v1/recruiters/login \
 
 Passwords need at least 8 characters, one uppercase letter, and one number.
 
-Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume without both a name and an email stays `parsed` and is not indexed.
+Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume with no indexed chunks stays `parsed`. Candidate directory records are managed separately.
 
 ```bash
 curl -s http://localhost:5000/api/v1/resumes \
@@ -209,7 +208,7 @@ backend/src
   modules/search             Public search HTTP API
   ai/                        Parse, chunk, embed, rank, grounded answers, Qdrant
 frontend
-  app/                       Next.js routes (starter page today)
+  app/                       Public search and staff workspace routes
   lib/                       Typed API clients
 docker-compose.yml           Local Qdrant only
 docs/PRODUCT_REFERENCE.md    Product and architecture notes
@@ -219,6 +218,5 @@ Talent is one pool. An organization groups in-house staff for login. It does not
 
 ## What is not built yet
 
-- Staff and public search screens (the Next.js app is still the starter page)
 - Uploading original resume bytes to object storage
 - OCR, background job queues, and job or shortlist records

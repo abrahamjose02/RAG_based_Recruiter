@@ -1,5 +1,10 @@
 import { api } from "./api"
-import type { Candidate, CandidateFilters, CandidateList } from "./types"
+import type {
+  Candidate,
+  CandidateFilters,
+  CandidateInput,
+  CandidateList,
+} from "./types"
 
 type CandidateDocument = Omit<Candidate, "id"> & { _id: string }
 
@@ -12,7 +17,7 @@ export function listCandidates(filters: CandidateFilters, token: string) {
   return api<{ items: CandidateDocument[]; total: number }>(
     "/api/v1/candidates",
     { token, query: filters }
-  ).then((data) => ({
+  ).then((data): CandidateList => ({
     items: data.items.map(toCandidate),
     total: data.total,
   }))
@@ -26,7 +31,7 @@ export function getCandidate(id: string, token: string) {
 
 export function saveCandidate(
   id: string | null,
-  input: Partial<Candidate>,
+  input: CandidateInput,
   token: string
 ) {
   const path = id ? `/api/v1/candidates/${id}` : "/api/v1/candidates"
