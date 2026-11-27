@@ -14,6 +14,7 @@ const recruiterSchema = new Schema<Recruiter>(
             required:true,
             lowercase:true
         },
+        verifiedSignupEmail: { type: String, select: false, unique: true, sparse: true },
         firstName:{
             type:String,
             trim:true,

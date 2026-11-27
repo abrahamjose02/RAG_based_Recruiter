@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ScanSearch } from "lucide-react"
+import { BriefcaseBusiness, ScanSearch, Search } from "lucide-react"
 
 export function Shell({
   staff = false,
@@ -26,7 +26,15 @@ export function Shell({
               </span>
             </span>
           </Link>
-          <Link className="recruiter-link" href={staff ? "/" : "/staff"}>
+          <Link
+            className="recruiter-link inline-flex items-center gap-2"
+            href={staff ? "/" : "/staff"}
+          >
+            {staff ? (
+              <Search size={16} aria-hidden="true" />
+            ) : (
+              <BriefcaseBusiness size={16} aria-hidden="true" />
+            )}
             {staff ? "Talent search" : "Staff workspace"}
           </Link>
         </nav>

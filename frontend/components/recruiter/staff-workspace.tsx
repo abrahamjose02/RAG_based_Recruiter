@@ -2,9 +2,23 @@
 
 import { useState, useSyncExternalStore, type FormEvent } from "react"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
+import {
+  Files,
+  LoaderCircle,
+  LogIn,
+  LogOut,
+  Mail,
+  UserRoundPlus,
+  UsersRound,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api"
-import { getCurrentRecruiter, loginRecruiter } from "@/lib/auth-api"
+import {
+  getCurrentRecruiter,
+  loginRecruiter,
+  registerRecruiter,
+  requestSignupCode,
+} from "@/lib/auth-api"
 import { makeQueryClient } from "@/lib/query-client"
 import {
   clearSession,
@@ -31,64 +45,208 @@ export function StaffWorkspace() {
       ) : session ? (
         <SessionWorkspace key={session.token} token={session.token} />
       ) : (
-        <SignIn />
+        <StaffAuth />
       )}
     </main>
   )
 }
 
-function SignIn() {
+function StaffAuth() {
+  const [mode, setMode] = useState<"login" | "signup">("login")
+  const [email, setEmail] = useState("")
+  const [codeSent, setCodeSent] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
+  const signingUp = mode === "signup"
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    setPending(true)
+  function switchMode() {
+    setMode(signingUp ? "login" : "signup")
+    setCodeSent(false)
     setError("")
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const fields = new FormData(event.currentTarget)
+    const address = email.trim().toLowerCase()
+    const password = String(fields.get("password") ?? "")
+    setError("")
+
+    if (signingUp && address.split("@").at(-1) !== "company.ai") {
+      setError("Use your @company.ai work email.")
+      return
+    }
+
+    setPending(true)
     try {
-      writeSession(
-        await loginRecruiter(
-          String(fields.get("email")).trim(),
-          String(fields.get("password"))
+      if (!signingUp) {
+        writeSession(await loginRecruiter(address, password))
+      } else if (!codeSent) {
+        await requestSignupCode(address)
+        setEmail(address)
+        setCodeSent(true)
+      } else {
+        writeSession(
+          await registerRecruiter({
+            email: address,
+            password,
+            firstName: String(fields.get("firstName")).trim(),
+            lastName: String(fields.get("lastName")).trim(),
+            verificationCode: String(fields.get("verificationCode")).trim(),
+          })
         )
-      )
+      }
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Sign-in failed.")
+      setError(
+        error instanceof Error
+          ? error.message
+          : "The request failed. Try again."
+      )
     } finally {
       setPending(false)
     }
   }
 
+  const action = signingUp
+    ? codeSent
+      ? "Create account"
+      : "Send verification code"
+    : "Sign in"
+  const ActionIcon = signingUp ? (codeSent ? UserRoundPlus : Mail) : LogIn
+
   return (
     <div className="mx-auto grid w-full max-w-md gap-5 sm:mt-10">
-      <h1>Staff sign-in</h1>
+      <h1>{signingUp ? "Staff sign-up" : "Staff sign-in"}</h1>
       <p className="text-muted-foreground">
-        Sign in with your YMinds.ai recruiter account to manage candidates and
-        submit resumes.
+        {signingUp
+          ? "Create a recruiter account with your @company.ai work email."
+          : "Sign in with your recruiter account to manage candidates and submit resumes."}
       </p>
-      <form onSubmit={signIn} className="recruiter-panel recruiter-section">
+      <form
+        key={mode}
+        onSubmit={submit}
+        className="recruiter-panel recruiter-section"
+      >
         <label className="recruiter-field">
-          Email
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label className="recruiter-field">
-          Password
+          {signingUp ? "Work email" : "Email"}
           <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
+            name="email"
+            type="email"
+            autoComplete="username"
             required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            readOnly={pending || codeSent}
+            aria-describedby={codeSent ? "signup-code-help" : undefined}
           />
         </label>
+        {signingUp && codeSent && (
+          <>
+            <p
+              id="signup-code-help"
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              Check your work email and paste the verification code below.
+            </p>
+            <label className="recruiter-field">
+              Verification code
+              <input
+                name="verificationCode"
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={512}
+                required
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="recruiter-field">
+                First name
+                <input
+                  name="firstName"
+                  autoComplete="given-name"
+                  maxLength={100}
+                  required
+                />
+              </label>
+              <label className="recruiter-field">
+                Last name
+                <input
+                  name="lastName"
+                  autoComplete="family-name"
+                  maxLength={100}
+                  required
+                />
+              </label>
+            </div>
+          </>
+        )}
+        {(!signingUp || codeSent) && (
+          <label className="recruiter-field">
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={signingUp ? "new-password" : "current-password"}
+              minLength={signingUp ? 8 : undefined}
+              aria-describedby={signingUp ? "signup-password-help" : undefined}
+              required
+            />
+            {signingUp && (
+              <span
+                id="signup-password-help"
+                className="text-sm font-normal text-muted-foreground"
+              >
+                At least 8 characters, including an uppercase letter and a
+                number.
+              </span>
+            )}
+          </label>
+        )}
         {error && (
           <p className="recruiter-error" role="alert">
             {error}
           </p>
         )}
         <Button className="recruiter-button" type="submit" disabled={pending}>
-          {pending ? "Signing in…" : "Sign in"}
+          {pending ? (
+            <LoaderCircle
+              className="motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          ) : (
+            <ActionIcon aria-hidden="true" />
+          )}
+          {pending ? "Please wait…" : action}
         </Button>
+        {signingUp && codeSent && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => {
+              setCodeSent(false)
+              setError("")
+            }}
+          >
+            Change email or request a new code
+          </Button>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-1 text-sm">
+          <span className="text-muted-foreground">
+            {signingUp ? "Already have an account?" : "Need a staff account?"}
+          </span>
+          <Button
+            type="button"
+            variant="link"
+            onClick={switchMode}
+            disabled={pending}
+          >
+            {signingUp ? "Sign in" : "Sign up"}
+          </Button>
+        </div>
       </form>
     </div>
   )
@@ -138,6 +296,7 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
             </Button>
           )}
           <Button variant="outline" onClick={signOut}>
+            <LogOut aria-hidden="true" />
             {invalid ? "Return to sign-in" : "Sign out"}
           </Button>
         </div>
@@ -155,6 +314,7 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
           </p>
         </div>
         <Button variant="outline" onClick={signOut}>
+          <LogOut aria-hidden="true" />
           Sign out
         </Button>
       </div>
@@ -164,6 +324,7 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
           aria-pressed={view === "candidates"}
           onClick={() => setView("candidates")}
         >
+          <UsersRound aria-hidden="true" />
           Candidates
         </Button>
         <Button
@@ -171,6 +332,7 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
           aria-pressed={view === "resumes"}
           onClick={() => setView("resumes")}
         >
+          <Files aria-hidden="true" />
           Resumes
         </Button>
       </nav>

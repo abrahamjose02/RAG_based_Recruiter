@@ -3,17 +3,25 @@ import { recruiterRepository } from "./recruiter.repository";
 import { CreateRecruiterInput, RecruiterLoginInput } from "./recruiter.schema";
 import { comparePasswords, generateToken, hashPassword } from "./recruiter.utils";
 
+import { verifyStaffSignup } from "./staff-signup";
+
 class RecruiterService{
     async registerRecruiter(input:CreateRecruiterInput){
-        const existingRecruiter = await recruiterRepository.findByEmailAndOrg(input.email,input.organizationId)
+        const { email, firstName, lastName, password, verificationCode } = input
+        const organizationId = await verifyStaffSignup(email, verificationCode)
+        const existingRecruiter = await recruiterRepository.findByEmail(email)
         if(existingRecruiter){
             throw new AppError("A Recruiter with same Email exists",409)
         }
-        const hashedPassword = await hashPassword(input.password);
-
+        const hashedPassword = await hashPassword(password);
         const recruiter = await recruiterRepository.create({
-            ...input,
-            password:hashedPassword,
+            email, firstName, lastName, password: hashedPassword,
+            organizationId, role: "recruiter", verifiedSignupEmail: email,
+        }).catch((error: unknown) => {
+            if (typeof error === "object" && error && "code" in error && error.code === 11000) {
+                throw new AppError("A Recruiter with same Email exists", 409)
+            }
+            throw error
         })
 
         const token = generateToken({
@@ -28,7 +36,7 @@ class RecruiterService{
             recruiter:{
                 id:recruiter._id,
                 email:recruiter.email,
-                organization:recruiter.organizationId,
+                organizationId:recruiter.organizationId,
                 firstName:recruiter.firstName,
                 lastName:recruiter.lastName,
                 role:recruiter.role,

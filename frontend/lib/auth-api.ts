@@ -19,3 +19,23 @@ export function getCurrentRecruiter(token: string) {
     { token }
   ).then(({ _id, ...recruiter }) => ({ ...recruiter, id: _id }))
 }
+
+export function requestSignupCode(email: string) {
+  return api<{ sent: true }>("/api/v1/recruiters/register/code", {
+    method: "POST",
+    body: { email },
+  })
+}
+
+export function registerRecruiter(input: {
+  email: string
+  firstName: string
+  lastName: string
+  password: string
+  verificationCode: string
+}) {
+  return api<LoginResult>("/api/v1/recruiters/register", {
+    method: "POST",
+    body: input,
+  })
+}

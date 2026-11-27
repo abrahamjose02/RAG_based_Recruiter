@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { LoaderCircle, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type {
   Candidate,
@@ -364,6 +365,14 @@ export function CandidateForm({
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" className="recruiter-button" disabled={pending}>
+            {pending ? (
+              <LoaderCircle
+                className="motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Save aria-hidden="true" />
+            )}
             {pending ? "Saving…" : "Save candidate"}
           </Button>
           <Button

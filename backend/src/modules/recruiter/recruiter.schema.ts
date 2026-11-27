@@ -1,22 +1,25 @@
 import z from "zod"
 
+const staffEmail = z.string().trim().toLowerCase().email("Invalid email address")
+    .refine((email) => email.split("@").at(-1) === "company.ai", {
+        message: "Use your @company.ai work email",
+    })
+
+export const signupEmailSchema = z.object({ body: z.object({ email: staffEmail }) })
+
 export const createRecruiterSchema = z.object({
-    body:z.object({
-        organizationId:z
-            .string()
-            .trim()
-            .regex(/^[a-fA-F0-9]{24}$/,"Invalid organization ID"),
-        email:z.string().trim().email("Invalid email address"),
-        firstName:z.string().trim().min(1,"First name is required").max(100),
-        lastName:z.string().trim().min(1,"Last name is required").max(100),
-        password:z
-            .string()
-            .min(8,"Password must be atleast 8 characters")
-            .regex(/[A-Z]/,"Password must contain an uppercase letter")
-            .regex(/[0-9]/,"Password must contain a number"),
-        role:z.enum(["admin","recruiter"]).default("recruiter"),
-}),
-});
+    body: z.object({
+        email: staffEmail,
+        firstName: z.string().trim().min(1, "First name is required").max(100),
+        lastName: z.string().trim().min(1, "Last name is required").max(100),
+        password: z.string()
+            .min(8, "Password must be at least 8 characters")
+            .regex(/[A-Z]/, "Password must contain an uppercase letter")
+            .regex(/[0-9]/, "Password must contain a number")
+            .refine((password) => Buffer.byteLength(password, "utf8") <= 72, "Password is too long"),
+        verificationCode: z.string().trim().min(1, "Enter the code from your email").max(512),
+    }),
+})
 
 export const recruiterLoginSchema = z.object({
     body:z.object({

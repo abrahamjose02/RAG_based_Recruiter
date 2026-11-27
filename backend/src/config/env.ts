@@ -11,7 +11,7 @@ const envSchema = z.object({
         .enum(["development", "test", "production"])
         .default("development"),
 
-    PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.coerce.number().int().positive().default(5001),
     MONGODB_URI: z
         .string()
         .min(1, "MONGODB_URI is required")
@@ -24,6 +24,12 @@ const envSchema = z.object({
             },
         ),
     CORS_ORIGIN: z.string().default("http://localhost:3000"),
+    STAFF_SIGNUP_ORGANIZATION_ID: z.string().trim().regex(/^[a-fA-F0-9]{24}$/).optional().or(z.literal("")),
+    SMTP_HOST: optionalSecret,
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: optionalSecret,
+    SMTP_PASSWORD: optionalSecret,
+    STAFF_SIGNUP_FROM_EMAIL: optionalSecret,
     JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
     JWT_EXPIRES_IN: z.coerce.number().int().positive().default(60 * 60 * 24 * 7),
     BCRYPT_ROUNDS: z.coerce.number().int().positive().default(10),

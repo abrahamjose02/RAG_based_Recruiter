@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  Eye,
+  ListFilter,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  UserRoundPlus,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   deleteCandidate,
@@ -126,6 +134,7 @@ export function CandidateWorkspace({ token }: { token: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2>Candidate directory</h2>
             <Button className="recruiter-button" onClick={openEditor}>
+              <UserRoundPlus aria-hidden="true" />
               Add candidate
             </Button>
           </div>
@@ -185,6 +194,7 @@ export function CandidateWorkspace({ token }: { token: string }) {
             </details>
             <div className="flex gap-2">
               <Button type="submit" variant="secondary">
+                <ListFilter aria-hidden="true" />
                 Apply filters
               </Button>
               <Button
@@ -195,6 +205,7 @@ export function CandidateWorkspace({ token }: { token: string }) {
                   setFilters({ page: 1 })
                 }}
               >
+                <RotateCcw aria-hidden="true" />
                 Clear filters
               </Button>
             </div>
@@ -245,6 +256,7 @@ export function CandidateWorkspace({ token }: { token: string }) {
                       }}
                       aria-label={`View profile for ${candidate.name}`}
                     >
+                      <Eye aria-hidden="true" />
                       View profile
                     </Button>
                   </li>
@@ -338,6 +350,7 @@ function CandidateDetail({
               onClick={onEdit}
               disabled={confirm}
             >
+              <Pencil aria-hidden="true" />
               Edit candidate
             </Button>
           </div>
@@ -402,6 +415,7 @@ function CandidateDetail({
               className="justify-self-start"
               onClick={() => setConfirm(true)}
             >
+              <Trash2 aria-hidden="true" />
               Delete candidate
             </Button>
           )}

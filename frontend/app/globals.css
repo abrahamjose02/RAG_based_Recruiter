@@ -152,13 +152,13 @@
   .recruiter-link { @apply rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-muted; }
   .recruiter-panel { @apply min-w-0 rounded-2xl border bg-card shadow-sm; }
   .recruiter-section { @apply grid content-start gap-4 p-5 sm:p-6; }
-  .recruiter-section :is(h2, h3), .search-results h2 { @apply text-xl font-semibold tracking-tight; }
+  .recruiter-section :is(h2, h3) { @apply text-xl font-semibold tracking-tight; }
   .recruiter-summary { @apply w-fit cursor-pointer rounded font-medium; color: var(--brand-ink); }
   .recruiter-error { @apply rounded-lg bg-destructive/10 p-3 text-destructive [overflow-wrap:anywhere]; }
   .recruiter-button { @apply min-h-10 px-4 text-white; background: var(--brand); }
   .recruiter-button:hover { filter: brightness(1.12); }
   .recruiter-field { @apply grid content-start gap-1.5 text-sm font-medium; }
-  .recruiter-field :is(input, textarea, select), .search-composer textarea {
+  .recruiter-field :is(input, textarea, select) {
     @apply min-w-0 w-full rounded-lg border bg-background px-3 py-2 text-base font-normal focus-visible:outline-2;
   }
   .recruiter-field input[type="checkbox"] { @apply w-auto; }
@@ -170,12 +170,102 @@
     background-position: right .75rem center;
     background-size: .65rem .55rem;
   }
-  .search-hero { @apply mx-auto grid max-w-3xl gap-5 pt-14 sm:pt-24; }
-  .search-hero h1 { @apply text-balance text-5xl font-semibold tracking-tight sm:text-7xl; }
-  .search-hero > p { @apply max-w-xl text-lg leading-relaxed text-muted-foreground; }
-  .search-composer { @apply grid gap-3 border-[var(--brand-ink)]/30 p-4; }
-  .search-composer label { @apply text-sm font-semibold; }
-  .search-results { @apply mx-auto mt-8 grid max-w-3xl gap-6 [overflow-wrap:anywhere]; }
   .staff-main { @apply grid gap-6 py-9 sm:py-12; }
   .staff-main h1 { @apply text-4xl font-semibold tracking-tight sm:text-5xl; }
+}
+
+@layer components {
+  .talent-search, .talent-drawer {
+    --talent-ink: #5d3288;
+    --talent-plum: #2b193f;
+    --talent-violet: #512e77;
+    --talent-lilac: #eee3f7;
+    --talent-tint: #f8f1fc;
+  }
+
+  .dark :is(.talent-search, .talent-drawer) {
+    --talent-ink: #dabaf4;
+    --talent-lilac: #402955;
+    --talent-tint: #30213d;
+  }
+
+  .talent-search { @apply mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-8 sm:pt-9; }
+
+  .talent-stage {
+    @apply relative isolate grid gap-7 overflow-hidden rounded-3xl border border-white/10 px-4 py-10 sm:px-10 sm:py-16;
+    background:
+      radial-gradient(ellipse at 10% 115%, #633991, transparent 45%),
+      radial-gradient(ellipse at 88% 125%, #693c95, transparent 55%),
+      linear-gradient(180deg, var(--talent-plum) 35%, var(--talent-violet) 100%);
+  }
+
+  .talent-stage::before {
+    @apply pointer-events-none absolute inset-0 -z-10;
+    content: "";
+    background-image: radial-gradient(circle, rgb(229 191 255 / 32%) 0.75px, transparent 1.1px);
+    background-size: 5px 5px;
+    mask-image: radial-gradient(ellipse 80% 68% at 50% 115%, black, transparent 95%);
+  }
+
+  .talent-intro { @apply mx-auto grid max-w-2xl gap-4 text-center; }
+  .talent-intro h1 { @apply text-balance text-4xl leading-[1.06] font-semibold tracking-[-0.055em] text-white sm:text-6xl lg:text-7xl; }
+  .talent-intro h1 span { color: #e5cdf8; }
+  .talent-intro p { @apply mx-auto max-w-md text-pretty text-base leading-relaxed text-[#eee2f5]; }
+  .talent-controls { @apply mx-auto grid w-full max-w-2xl min-w-0 gap-4; }
+
+  .talent-composer {
+    @apply grid gap-3 rounded-3xl border bg-card p-4 sm:p-5;
+    box-shadow: 0 18px 42px -18px rgb(17 8 27 / 65%), 0 0 0 4px rgb(237 217 251 / 18%);
+  }
+
+  .talent-composer label svg { color: var(--talent-ink); }
+  .talent-composer textarea { @apply w-full min-w-0 resize-y rounded-lg bg-muted/50 px-3 py-2.5 text-base outline-offset-2 focus-visible:outline-2; }
+  .talent-submit { @apply min-h-10 px-4 text-white; background: linear-gradient(110deg, var(--talent-plum), var(--talent-violet)); }
+  .talent-submit:hover { filter: brightness(1.12); }
+  .talent-examples { @apply flex flex-wrap justify-center gap-2; }
+  .talent-examples button { @apply h-auto min-h-9 rounded-full px-3 py-1.5 text-left whitespace-normal; }
+
+  @media (max-width: 63.999rem) {
+    .talent-stage[data-compact="true"] { @apply py-5; }
+    .talent-stage[data-compact="true"] .talent-intro { @apply sr-only; }
+  }
+
+  @media (min-width: 64rem) {
+    .talent-stage[data-compact="true"] { @apply grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-center py-8; }
+    .talent-stage[data-compact="true"] .talent-intro { @apply mx-0 text-left; }
+    .talent-stage[data-compact="true"] h1 { @apply text-5xl; }
+    .talent-stage[data-compact="true"] .talent-intro p { @apply mx-0; }
+    .talent-stage[data-compact="true"] .talent-examples { @apply justify-start; }
+  }
+
+  .talent-feedback { @apply mt-5 [overflow-wrap:anywhere]; }
+  .talent-results { @apply grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]; }
+  .talent-matches { @apply min-w-0 overflow-hidden rounded-2xl border bg-card; }
+  .talent-answer { @apply grid min-w-0 gap-3 rounded-2xl border bg-card p-5; }
+  .talent-spark, .talent-avatar {
+    @apply grid shrink-0 place-items-center rounded-xl font-semibold;
+    background: linear-gradient(145deg, var(--talent-lilac), var(--talent-tint));
+    color: var(--talent-ink);
+  }
+  .talent-spark { @apply size-8; }
+  .talent-avatar { @apply size-10 text-sm sm:size-12; }
+  .talent-match { @apply grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-5 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]; }
+  .talent-view { @apply col-start-2 self-center text-sm font-semibold sm:col-start-3; color: var(--talent-ink); }
+
+  .talent-drawer[data-swipe-direction="right"] {
+    @apply shadow-2xl motion-reduce:transition-none;
+  }
+  .talent-drawer-bar { @apply flex shrink-0 items-center justify-between gap-3 border-b bg-card px-5 py-3 sm:px-7; }
+  .talent-profile-header {
+    @apply grid gap-3 border-b px-5 py-6 [overflow-wrap:anywhere] sm:px-7 sm:py-8;
+    background: linear-gradient(120deg, var(--talent-lilac), var(--card) 86%);
+  }
+  .talent-profile-header .talent-avatar { @apply size-14 text-lg; }
+  .talent-profile-content { @apply grid gap-0 px-5 text-base [overflow-wrap:anywhere] sm:px-7; }
+  .talent-profile-content > * { @apply border-b py-5 last:border-b-0; }
+}
+
+.talent-drawer[data-swipe-direction="right"] {
+  --drawer-content-width: min(100%, 38rem);
+  --drawer-content-height: 100dvh;
 }

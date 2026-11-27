@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileText } from "lucide-react"
+import { Eye, FileText, LoaderCircle, RefreshCw, Upload, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { extractResumeText } from "@/lib/extract-resume"
@@ -97,6 +97,7 @@ export function ResumeWorkspace({
               onClick={() => list.refetch()}
               disabled={list.isFetching}
             >
+              <RefreshCw aria-hidden="true" />
               Refresh
             </Button>
           </div>
@@ -142,6 +143,7 @@ export function ResumeWorkspace({
                       aria-label={`View ${record.originalFilename}`}
                       onClick={() => setSelected(record.id)}
                     >
+                      <Eye aria-hidden="true" />
                       View
                     </Button>
                   </div>
@@ -292,6 +294,7 @@ function ResumeUpload({
                   )
                 }
               >
+                <X aria-hidden="true" />
                 Remove file
               </Button>
             </div>
@@ -304,6 +307,14 @@ function ResumeUpload({
               drafts.some((draft) => !draft.extractedText.trim())
             }
           >
+            {upload.isPending ? (
+              <LoaderCircle
+                className="motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Upload aria-hidden="true" />
+            )}
             {upload.isPending ? "Submitting…" : "Submit for indexing"}
           </Button>
         </fieldset>
@@ -348,6 +359,7 @@ export function ResumeDetail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2>{resume?.originalFilename ?? "Resume details"}</h2>
         <Button variant="outline" onClick={onClose}>
+          <X aria-hidden="true" />
           Close details
         </Button>
       </div>

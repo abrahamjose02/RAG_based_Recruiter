@@ -14,7 +14,7 @@ export class ApiError extends Error {
     error?: { message: string }
   }
   
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001"
   
   type RequestOptions = {
     method?: "GET" | "POST" | "PATCH" | "DELETE"

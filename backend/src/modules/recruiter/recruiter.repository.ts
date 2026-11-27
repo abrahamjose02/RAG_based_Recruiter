@@ -3,7 +3,8 @@ import type { CreateRecruiterInput } from "./recruiter.schema";
 import { isValidObjectId } from "mongoose";
 
 class RecruiterRepository{
-    async create(data:CreateRecruiterInput & {password:string}):Promise<RecruiterDocument>{
+    async create(data:Omit<CreateRecruiterInput, "verificationCode"> & { organizationId: string; role: "recruiter"; verifiedSignupEmail: string }):Promise<RecruiterDocument>{
+        await RecruiterModel.init()
         const recruiter = await RecruiterModel.create(JSON.parse(JSON.stringify(data)))
         return recruiter
     }

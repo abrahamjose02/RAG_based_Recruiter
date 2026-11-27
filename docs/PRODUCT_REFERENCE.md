@@ -19,9 +19,9 @@
 
 | Area | Location | Current behavior |
 | --- | --- | --- |
-| Public frontend | `frontend/app/page.tsx` | Natural-language search, grounded answer, and expandable resume profiles |
-| Staff frontend | `frontend/app/staff/page.tsx` | Recruiter login, candidate CRUD, and resume submission and history |
-| API client | `frontend/lib/` | Typed JSON clients using `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:5000` |
+| Public frontend | `frontend/app/page.tsx` | Natural-language search, grounded answer, and resume profiles in a side overlay |
+| Staff frontend | `frontend/app/staff/page.tsx` | Recruiter sign-up and login, candidate CRUD, and resume submission and history |
+| API client | `frontend/lib/` | Typed JSON clients using `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:5001` |
 | Express app | `backend/src/app.ts` | API mounted under `/api/v1` |
 | Staff identity | `backend/src/modules/recruiter/` and `organization/` | Organization grouping and recruiter JWTs |
 | Candidate directory | `backend/src/modules/candidate/` | Global, email-unique records in MongoDB |
@@ -33,12 +33,12 @@
 
 | Route | Access | Workflow |
 | --- | --- | --- |
-| `/` | Anonymous | Search with a 3–2,000 character query. Read the answer and expand the matching profiles. The UI displays professional profile fields. The search API also returns email and phone when available. |
-| `/staff` | Recruiter JWT for workspace data | Sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
+| `/` | Anonymous | Search with a 3–2,000 character query. Read the answer alongside the ranked matches and open a profile in a side overlay. The UI displays professional profile fields. The search API also returns email and phone when available. |
+| `/staff` | Recruiter JWT for workspace data | Sign up with a verified `@company.ai` mailbox, sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
 | `/staff` · Candidates | Recruiter JWT | Filter and paginate the directory, view profiles and linked source resumes, and create, edit, or delete a candidate. |
 | `/staff` · Resumes | Recruiter JWT | Select PDF or DOCX files, review or correct extracted text, submit manifests, and inspect processing status and parsed details. History can show the signed-in recruiter's submissions or all submissions. |
 
-The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Account and organization provisioning use the backend API as described in the repository README.
+The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Self-service sign-up uses a code emailed through Nodemailer over SMTP. The backend binds the code to the address and configured staff organization and assigns the recruiter role.
 
 ## 3. Domain objects
 
@@ -67,7 +67,8 @@ All paths below are relative to `/api/v1`. Responses use a JSON envelope with `s
 | `GET /candidates/:id`, `PATCH /candidates/:id`, `DELETE /candidates/:id` | JWT | Read, update, or delete a directory record |
 | `POST /resumes` | JWT | Accepts one to 25 JSON document manifests and starts ingestion |
 | `GET /resumes`, `GET /resumes/:id` | JWT | Paginated history and resume details. The list supports `mine`, `candidateId`, and `recruiterId`. |
-| `POST /recruiters/register` and `/organization` CRUD | Public | Account and organization provisioning exposed by the current API |
+| `POST /recruiters/register/code`, `POST /recruiters/register` | Public with mailbox verification | Request a code and create a recruiter for the configured staff organization |
+| `/organization` CRUD | Public | Organization provisioning exposed by the current API |
 | `GET /recruiters`, `DELETE /recruiters/:id` | JWT | Organization-scoped recruiter lookup and deactivation |
 
 ## 5. Resume ingestion and indexing
@@ -95,7 +96,7 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 | --- | --- |
 | Public search API and UI with up to five resume profiles | Done |
 | Grounded answer from retrieved resumes | Done |
-| Recruiter login and authenticated staff workspace | Done |
+| Verified recruiter signup, login, and authenticated staff workspace | Done |
 | Global candidate CRUD and filtering | Done |
 | Browser PDF and DOCX extraction with text review | Done |
 | Resume manifest submission, processing history, and details | Done |
@@ -121,3 +122,5 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 - **2026-09-18** — Added recruiter JWTs, the organization module, and resume manifests.
 - **2026-09-21** — Moved AI processing into Express. Defined the global YMinds.ai talent pool and removed client sessions.
 - **2026-11-26** — Added public search and recruiter screens, browser text extraction, candidate management, and resume history. Updated the reference to match the resume-based search and current indexing behavior.
+
+- **2026-11-26** — Added staff signup with verified `@company.ai` email addresses and server-assigned recruiter access.

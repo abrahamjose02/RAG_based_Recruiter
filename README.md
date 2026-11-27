@@ -67,13 +67,13 @@ npm install
 npm run dev
 ```
 
-The API listens on port `5000`. Check it with:
+The API listens on port `5001`. Check it with:
 
 ```bash
-curl http://localhost:5000/api/v1/health
+curl http://localhost:5001/api/v1/health
 ```
 
-`npm run dev` restarts on file changes. `npm run build` compiles to `dist/`, and `npm start` runs that build. `npm run typecheck` type-checks without emitting files.
+`npm run dev` restarts the API when files under `backend/src` or `backend/.env` change. `npm run build` compiles to `dist/`, and `npm start` runs that build. `npm run typecheck` type-checks without emitting files.
 
 ### Web app
 
@@ -83,7 +83,11 @@ npm install
 npm run dev
 ```
 
-The app listens on `http://localhost:3000`. Point it at the API with `NEXT_PUBLIC_API_URL` if the API is not on `http://localhost:5000`.
+The app listens on `http://localhost:3000`. Point it at the API with `NEXT_PUBLIC_API_URL` if the API is not on `http://localhost:5001`.
+
+If you use a different frontend hostname, scheme, or port, set `CORS_ORIGIN` in `backend/.env` to the exact browser origin. For example, a browser opened at `http://127.0.0.1:3000` needs that origin instead of `http://localhost:3000`. The backend dev watcher reloads changes to `backend/.env`. Restart the Next.js dev server after changing `NEXT_PUBLIC_API_URL`, or rebuild a production frontend.
+
+If a browser reports a CORS error, check the API health URL directly first. On macOS, Control Center can occupy port `5000`. The project uses `5001` by default to avoid that conflict.
 
 ## Environment
 
@@ -91,7 +95,7 @@ Copy `backend/.env.example` to `backend/.env`.
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT` | API port. Default `5000`. |
+| `PORT` | API port. Default `5001`. |
 | `MONGODB_URI` | MongoDB connection string. Must start with `mongodb://` or `mongodb+srv://`. |
 | `CORS_ORIGIN` | Allowed browser origin. Default `http://localhost:3000`. |
 | `JWT_SECRET` | Signing secret for recruiter tokens. |
@@ -119,7 +123,8 @@ Base path: `/api/v1`. Successful responses use `{ "success": true, "data": ... }
 | `GET` | `/organization/:id` | No | Read one organization. |
 | `PATCH` | `/organization/:id` | No | Update an organization. |
 | `DELETE` | `/organization/:id` | No | Delete an organization. |
-| `POST` | `/recruiters/register` | No | Create an in-house recruiter. Needs an organization id. |
+| `POST` | `/recruiters/register/code` | No | Email a short-lived verification code to a `@company.ai` mailbox. |
+| `POST` | `/recruiters/register` | Verification code | Verify the mailbox and create a recruiter in the configured staff organization. |
 | `POST` | `/recruiters/login` | No | Returns a JWT and the recruiter. |
 | `GET` | `/recruiters/me` | JWT | Current recruiter. |
 | `GET` | `/recruiters` | JWT | List recruiters. |
@@ -136,38 +141,18 @@ Base path: `/api/v1`. Successful responses use `{ "success": true, "data": ... }
 
 Send the token as `Authorization: Bearer <token>`.
 
-A first local account looks like this:
+### Enable staff sign-up
 
-```bash
-# 1. Organization
-curl -s http://localhost:5000/api/v1/organization \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"YMinds","website":"https://yminds.ai"}'
+1. Create or find the staff organization using `/api/v1/organization`.
+2. Set `STAFF_SIGNUP_ORGANIZATION_ID` to its MongoDB `_id` in `backend/.env`. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `STAFF_SIGNUP_FROM_EMAIL` using your SMTP provider’s settings and an authorized sender address. Port `587` uses required STARTTLS. Port `465` uses TLS from connection start. For a trusted SMTP relay that needs no SMTP login, leave both credential fields blank.
+3. Open `/staff`, select **Sign up**, and request a code using a `@company.ai` mailbox. Enter the emailed code, your name, and a password to complete sign-up.
 
-# 2. Recruiter (use the organization _id from the previous response)
-curl -s http://localhost:5000/api/v1/recruiters/register \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "organizationId":"<organizationId>",
-    "email":"recruiter@example.com",
-    "firstName":"Ada",
-    "lastName":"Lovelace",
-    "password":"Password1",
-    "role":"admin"
-  }'
-
-# 3. Login
-curl -s http://localhost:5000/api/v1/recruiters/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"recruiter@example.com","password":"Password1"}'
-```
-
-Passwords need at least 8 characters, one uppercase letter, and one number.
+Passwords need at least eight characters, one uppercase letter, and one number. The server assigns the recruiter role and organization. Existing recruiter accounts can continue signing in.
 
 Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume with no indexed chunks stays `parsed`. Candidate directory records are managed separately.
 
 ```bash
-curl -s http://localhost:5000/api/v1/resumes \
+curl -s http://localhost:5001/api/v1/resumes \
   -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -189,7 +174,7 @@ curl -s http://localhost:5000/api/v1/resumes \
 Search:
 
 ```bash
-curl -s http://localhost:5000/api/v1/search \
+curl -s http://localhost:5001/api/v1/search \
   -H 'Content-Type: application/json' \
   -d '{"query":"Node.js engineers in Bangalore with 5+ years and AWS"}'
 ```

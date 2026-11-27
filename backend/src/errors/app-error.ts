@@ -17,7 +17,7 @@
  * Unknown errors (bugs, Mongo crashes, RAG pipeline failures) stay 500
  * and get logged, instead of leaking internals to the client.
  */
-export class AppError extends Error {
+export class AppError extends Error { 
     /** HTTP status to send when this error reaches the API layer. */
     public readonly statusCode: number
 
