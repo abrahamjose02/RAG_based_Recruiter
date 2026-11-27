@@ -1,9 +1,10 @@
-import { isValidObjectId, type QueryFilter } from "mongoose";
+import { isValidObjectId, Types, type QueryFilter } from "mongoose";
 import { ResumeModel, type ResumeDocument } from "./resume.model";
 import type { UploadResumeInput } from "./resume.schema";
 import type { ParsedResumeResult, Resume, ResumeStatus } from "./resume.types";
 
 export type ResumeQueryFilter = {
+    organizationId: string;
     recruiterId?:string | undefined;
     candidateId?: string | undefined;
 };
@@ -23,7 +24,6 @@ class ResumeRepository {
         const resumes = input.documents.map((document) => ({
             organizationId:input.organizationId,
             recruiterId:input.recruiterId,
-            candidateId: input.candidateId,
             ...(input.candidateId ? {candidateId:input.candidateId} : {}),
             clientDocumentId: document.clientDocumentId,
             originalFilename: document.file.name,
@@ -37,12 +37,12 @@ class ResumeRepository {
         return ResumeModel.insertMany(resumes, { ordered: true });
     }
 
-    async findById(id: string): Promise<ResumeDocument | null> {
+    async findById(id: string, organizationId: string): Promise<ResumeDocument | null> {
         if (!isValidObjectId(id)) {
             return null;
         }
 
-        return ResumeModel.findById(id);
+        return ResumeModel.findOne({ _id: id, organizationId });
     }
 
     async findByIds(ids: string[]): Promise<ResumeDocument[]> {
@@ -58,7 +58,7 @@ class ResumeRepository {
         filter: ResumeQueryFilter,
         options: FindManyResumesOptions = {},
     ): Promise<{ items: ResumeDocument[]; total: number }> {
-        const query: QueryFilter<Resume> = {};
+        const query: QueryFilter<Resume> = { organizationId: filter.organizationId };
 
         if (filter.candidateId) {
             query.candidateId = filter.candidateId;
@@ -79,6 +79,14 @@ class ResumeRepository {
         ]);
 
         return { items, total };
+    }
+
+    async countByStatus(organizationId: string) {
+        const rows = await ResumeModel.aggregate<{ _id: ResumeStatus; count: number }>([
+            { $match: { organizationId: new Types.ObjectId(organizationId) } },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]);
+        return Object.fromEntries(rows.map(({ _id, count }) => [_id, count])) as Partial<Record<ResumeStatus, number>>;
     }
 
     async updateStatus(id:string,status:ResumeStatus,extra:{parsed?:ParsedResumeResult;errorMessage?: string | null,indexedChunks?:number} = {}):Promise<ResumeDocument | null>{

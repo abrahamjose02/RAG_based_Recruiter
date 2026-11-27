@@ -21,6 +21,7 @@ export async function getResumes(req: Request, res: Response): Promise<void> {
     const { page, limit, candidateId,recruiterId,mine } = req.query as unknown as ListResumesQuery;
     const result = await resumeService.getResumes(
         {
+            organizationId: req.recruiter.organizationId,
             ...(candidateId ?  {candidateId} : {}),
             ...(mine ? {recruiterId:req.recruiter!.recruiterId} : {}),
             ...(!mine && recruiterId ? {recruiterId} : {} )
@@ -35,10 +36,16 @@ export async function getResumes(req: Request, res: Response): Promise<void> {
 }
 
 export async function getResumeById(req: Request<ResumeIdParams>, res: Response): Promise<void> {
-    const resume = await resumeService.getResumeById(req.params.id);
+    const resume = await resumeService.getResumeById(req.params.id, req.recruiter.organizationId);
 
     res.status(200).json({
         success: true,
         data: resume,
     });
+}
+
+
+export async function getResumeMetrics(req: Request, res: Response): Promise<void> {
+    const data = await resumeService.getResumeMetrics(req.recruiter.organizationId);
+    res.status(200).json({ success: true, data });
 }

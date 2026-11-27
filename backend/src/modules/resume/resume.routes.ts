@@ -1,12 +1,12 @@
 import { Router, type RequestHandler } from "express";
 import { AppError } from "../../errors/app-error";
 import { validate } from "../../middleware/validation.middleware";
-import { createResume, getResumeById, getResumes } from "./resume.controller";
+import { createResume, getResumeById, getResumeMetrics, getResumes } from "./resume.controller";
 import { listResumeSchema, resumeIdSchema, uploadResumeSchema } from "./resume.schema";
-import { authMiddleware, requireTalentPoolAccess } from "../../middleware/auth.middleware";
+import { authMiddleware, requireActiveRecruiter } from "../../middleware/auth.middleware";
 
 const resumeRouter = Router();
-resumeRouter.use(authMiddleware, requireTalentPoolAccess);
+resumeRouter.use(authMiddleware, requireActiveRecruiter);
 
 const rejectMultipartResumeUploads: RequestHandler = (req, _res, next) => {
     if (req.is("multipart/form-data")) {
@@ -24,6 +24,7 @@ const rejectMultipartResumeUploads: RequestHandler = (req, _res, next) => {
 
 resumeRouter.post("/",rejectMultipartResumeUploads, validate(uploadResumeSchema), createResume);
 resumeRouter.get("/",validate(listResumeSchema), getResumes);
+resumeRouter.get("/metrics", getResumeMetrics);
 resumeRouter.get("/:id",validate(resumeIdSchema), getResumeById);
 
 export { resumeRouter };

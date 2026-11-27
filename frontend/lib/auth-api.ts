@@ -60,3 +60,15 @@ export function registerRecruiter(input: {
     body: input,
   })
 }
+
+export type StaffOrganization = {
+  name: string
+  domain?: string
+  website?: string
+  industry?: string
+  description?: string
+}
+
+export function getStaffOrganization(id: string, token: string) {
+  return api<StaffOrganization>(`/api/v1/organization/${id}`, { token })
+}

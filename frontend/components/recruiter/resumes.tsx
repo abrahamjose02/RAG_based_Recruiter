@@ -37,12 +37,15 @@ type Draft = ResumeManifestInput & { extractionError?: string }
 export function ResumeWorkspace({
   token,
   organizationId,
+  publishToTalentPool,
 }: {
   token: string
   organizationId: string
+  publishToTalentPool: boolean
 }) {
   const [page, setPage] = useState(1)
-  const [mine, setMine] = useState(true)
+  const [mine, setMine] = useState(false)
+  const [showUpload, setShowUpload] = useState(false)
   const [selected, setSelected] = useState<string>()
   const [message, setMessage] = useState("")
   const client = useQueryClient()
@@ -55,18 +58,33 @@ export function ResumeWorkspace({
 
   return (
     <>
-      <ResumeUpload
-        token={token}
-        organizationId={organizationId}
-        onUploaded={(records) => {
-          setPage(1)
-          setMine(true)
-          setMessage(
-            `${records.length} ${records.length === 1 ? "resume" : "resumes"} submitted for processing.`
-          )
-          void client.invalidateQueries({ queryKey: ["resumes"] })
-        }}
-      />
+      <div className="flex justify-end">
+        <Button
+          className="recruiter-button"
+          aria-expanded={showUpload}
+          aria-controls="resume-upload"
+          onClick={() => setShowUpload(!showUpload)}
+        >
+          <Upload aria-hidden="true" />{" "}
+          {showUpload ? "Hide upload form" : "Upload resumes"}
+        </Button>
+      </div>
+      <div id="resume-upload" hidden={!showUpload}>
+        <ResumeUpload
+          token={token}
+          organizationId={organizationId}
+          publishToTalentPool={publishToTalentPool}
+          onUploaded={(records) => {
+            setPage(1)
+            setMine(false)
+            setShowUpload(false)
+            setMessage(
+              `${records.length} ${records.length === 1 ? "resume" : "resumes"} submitted for processing.`
+            )
+            void client.invalidateQueries({ queryKey: ["resumes"] })
+          }}
+        />
+      </div>
       {message && <p role="status">{message}</p>}
       {selected && (
         <ResumeDetail
@@ -77,7 +95,7 @@ export function ResumeWorkspace({
       )}
       <section className="recruiter-panel recruiter-section">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2>Resume history</h2>
+          <h2>Organization resumes</h2>
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Uploaded by">
               <select
@@ -165,10 +183,12 @@ export function ResumeWorkspace({
 function ResumeUpload({
   token,
   organizationId,
+  publishToTalentPool,
   onUploaded,
 }: {
   token: string
   organizationId: string
+  publishToTalentPool: boolean
   onUploaded: (records: ResumeRecord[]) => void
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([])
@@ -245,8 +265,13 @@ function ResumeUpload({
       <h2>Submit resumes</h2>
       <p className="text-muted-foreground">
         Choose up to 25 PDFs or DOCX files, up to 10 MB each. Review the
-        extracted text before sending it for indexing. The original files stay
-        on your device.
+        extracted text before submission. The original files stay on your
+        device.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {publishToTalentPool
+          ? "Indexed resumes can appear in public talent search."
+          : "Submitted resumes are processed for your organization."}
       </p>
       <form className="grid gap-4" onSubmit={submit}>
         <fieldset className="grid gap-4" disabled={reading || upload.isPending}>
@@ -315,7 +340,7 @@ function ResumeUpload({
             ) : (
               <Upload aria-hidden="true" />
             )}
-            {upload.isPending ? "Submitting…" : "Submit for indexing"}
+            {upload.isPending ? "Submitting…" : "Submit resumes"}
           </Button>
         </fieldset>
         {reading && <p role="status">Extracting resume text…</p>}

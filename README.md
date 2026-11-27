@@ -136,8 +136,9 @@ Base path: `/api/v1`. Successful responses use `{ "success": true, "data": ... }
 | `PATCH` | `/candidates/:id` | JWT | Update a candidate. |
 | `DELETE` | `/candidates/:id` | JWT | Delete a candidate. |
 | `POST` | `/resumes` | JWT | Ingest one to 25 resume manifests. |
-| `GET` | `/resumes` | JWT | List resumes. `mine=true` limits the list to the caller. |
-| `GET` | `/resumes/:id` | JWT | One resume. |
+| `GET` | `/resumes` | JWT | List resumes for the signed-in recruiter’s organization. `mine=true` limits the list to the caller. |
+| `GET` | `/resumes/:id` | JWT | One resume in the signed-in recruiter’s organization. |
+| `GET` | `/resumes/metrics` | JWT | Organization resume total and counts by status. |
 | `POST` | `/search` | No | Natural-language search. Body: `{ "query": "..." }` (3–2000 characters). |
 
 Send the token as `Authorization: Bearer <token>`.
@@ -152,7 +153,7 @@ The first recruiter in an organization is its administrator. Later sign-ups are 
 
 The backend matches the exact email domain. Older records without a stored domain can match by the exact website hostname, with an optional `www.` prefix. If multiple legacy records match, resolve them in the database before signing up. MongoDB must support transactions (Atlas, a replica set, or a sharded cluster).
 
-Set `TALENT_POOL_ORGANIZATION_ID` to the organization that runs the existing candidate and resume workspace. `STAFF_SIGNUP_ORGANIZATION_ID` remains a fallback for older configurations. Other organizations can sign up and sign in. Their accounts have organization membership and the shared talent tools stay restricted to the operator. Public search remains available.
+Set `TALENT_POOL_ORGANIZATION_ID` to the organization that runs the existing candidate and resume workspace. `STAFF_SIGNUP_ORGANIZATION_ID` remains a fallback for older configurations. Other organizations can sign up and sign in to view profile details, metrics, and their own organization’s resume resources. The shared candidate directory and public resume indexing stay restricted to the operator.
 
 Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume with no indexed chunks stays `parsed`. Candidate directory records are managed separately.
 

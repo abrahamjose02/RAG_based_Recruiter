@@ -11,13 +11,11 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import {
   Eye,
   EyeOff,
-  Files,
   LoaderCircle,
   LogIn,
   LogOut,
   KeyRound,
   UserRoundPlus,
-  UsersRound,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api"
@@ -37,8 +35,7 @@ import {
   subscribeToSession,
   writeSession,
 } from "@/lib/session"
-import { CandidateWorkspace } from "./candidates"
-import { ResumeWorkspace } from "./resumes"
+import { OrganizationWorkspace } from "./organization-workspace"
 
 export function StaffWorkspace() {
   const snapshot = useSyncExternalStore(
@@ -436,7 +433,6 @@ function SessionWorkspace({ token }: { token: string }) {
 }
 
 function AuthenticatedWorkspace({ token }: { token: string }) {
-  const [view, setView] = useState<"candidates" | "resumes">("candidates")
   const account = useQuery({
     queryKey: ["staff-account", token],
     queryFn: () => getCurrentRecruiter(token),
@@ -479,62 +475,10 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
   }
 
   return (
-    <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-2">
-          <h1>Staff workspace</h1>
-          <p className="text-muted-foreground">
-            Signed in as {account.data.firstName} {account.data.lastName}
-          </p>
-        </div>
-        <Button variant="outline" onClick={signOut}>
-          <LogOut aria-hidden="true" />
-          Sign out
-        </Button>
-      </div>
-      {account.data.canAccessTalentPool ? (
-        <>
-          <nav className="flex gap-2" aria-label="Staff workspace">
-            <Button
-              variant={view === "candidates" ? "default" : "outline"}
-              aria-pressed={view === "candidates"}
-              onClick={() => setView("candidates")}
-            >
-              <UsersRound aria-hidden="true" />
-              Candidates
-            </Button>
-            <Button
-              variant={view === "resumes" ? "default" : "outline"}
-              aria-pressed={view === "resumes"}
-              onClick={() => setView("resumes")}
-            >
-              <Files aria-hidden="true" />
-              Resumes
-            </Button>
-          </nav>
-          {view === "candidates" ? (
-            <CandidateWorkspace token={token} />
-          ) : (
-            <ResumeWorkspace
-              token={token}
-              organizationId={account.data.organizationId}
-            />
-          )}
-        </>
-      ) : (
-        <section className="recruiter-panel recruiter-section">
-          <h2>Organization access</h2>
-          <p>
-            You’re signed in as{" "}
-            {account.data.role === "admin" ? "an administrator" : "a member"} of
-            your organization.
-          </p>
-          <p className="text-muted-foreground">
-            The shared candidate directory and resume tools are available to the
-            talent pool operator.
-          </p>
-        </section>
-      )}
-    </>
+    <OrganizationWorkspace
+      token={token}
+      account={account.data}
+      onSignOut={signOut}
+    />
   )
 }

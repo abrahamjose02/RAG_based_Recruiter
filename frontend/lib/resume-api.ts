@@ -1,5 +1,5 @@
 import { api } from "./api"
-import type { ResumeList, ResumeRecord } from "./types"
+import type { ResumeList, ResumeRecord, ResumeStatus } from "./types"
 
 type ResumeDocument = Omit<ResumeRecord, "id"> & { _id: string }
 
@@ -15,6 +15,13 @@ export function listResumes(page: number, token: string, mine: boolean) {
     items: data.items.map(toResume),
     total: data.total,
   }))
+}
+
+export function getResumeMetrics(token: string) {
+  return api<{
+    total: number
+    byStatus: Partial<Record<ResumeStatus, number>>
+  }>("/api/v1/resumes/metrics", { token })
 }
 
 export function getResume(id: string, token: string) {

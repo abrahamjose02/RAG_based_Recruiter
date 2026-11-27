@@ -3,7 +3,7 @@ import { parseResumeText } from "../../ai/services/resumeParser";
 import { ResumeDocument } from "./resume.model";
 import { resumeRepository } from "./resume.repository";
 
-export async function ingestResume(resume: ResumeDocument): Promise<void> {
+export async function ingestResume(resume: ResumeDocument, publishToTalentPool: boolean): Promise<void> {
     const resumeId = resume._id.toString();
 
     try {
@@ -13,6 +13,8 @@ export async function ingestResume(resume: ResumeDocument): Promise<void> {
             parsed,
             errorMessage: null,
         });
+
+        if (!publishToTalentPool) return;
 
         await resumeRepository.updateStatus(resumeId, "indexing");
         const { indexedChunks } = await indexResume({
@@ -35,6 +37,6 @@ export async function ingestResume(resume: ResumeDocument): Promise<void> {
     }
 }
 
-export function scheduleResumeIngest(resume: ResumeDocument): void {
-    void ingestResume(resume);
+export function scheduleResumeIngest(resume: ResumeDocument, publishToTalentPool: boolean): void {
+    void ingestResume(resume, publishToTalentPool);
 }

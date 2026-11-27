@@ -34,9 +34,10 @@
 | Route | Access | Workflow |
 | --- | --- | --- |
 | `/` | Anonymous | Search with a 3–2,000 character query. Read the answer alongside the ranked matches and open a profile in a side overlay. The UI displays professional profile fields. The search API also returns email and phone when available. |
-| `/staff` | Recruiter JWT for workspace data | Use a development OTP to create or join the matching work-email organization, sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
+| `/staff` | Recruiter JWT for workspace data | Use a development OTP to create or join the matching work-email organization, sign in, and use sidebar navigation for organization metrics, profile details, and resume resources. The operator also has access to Candidates. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
 | `/staff` · Candidates | Recruiter JWT | Filter and paginate the directory, view profiles and linked source resumes, and create, edit, or delete a candidate. |
-| `/staff` · Resumes | Recruiter JWT | Select PDF or DOCX files, review or correct extracted text, submit manifests, and inspect processing status and parsed details. History can show the signed-in recruiter's submissions or all submissions. |
+| `/staff` · Manage resources | Recruiter JWT | List the organization’s resumes, filter to your own submissions, upload PDF or DOCX files, and inspect processing details. |
+| `/staff` · Organization metrics and profile | Recruiter JWT | View resume totals and status counts, company details, and the signed-in recruiter’s personal details. |
 
 The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Development signup prints a six-digit OTP in the backend console. The backend binds the OTP to the signup address and resolves the organization by exact domain during registration. New organizations require a name, matching website, industry, and description. Existing records prompt for missing or invalid details. Console OTP signup is disabled in production. The first recruiter becomes an admin and later recruiters join as members.
 
@@ -73,6 +74,8 @@ All paths below are relative to `/api/v1`. Responses use a JSON envelope with `s
 | `GET /recruiters`, `DELETE /recruiters/:id` | JWT | Organization-scoped recruiter lookup and deactivation |
 
 ## 5. Resume ingestion and indexing
+
+Resume uploads, lists, details, and metrics are scoped to the signed-in recruiter’s organization. Non-operator uploads are parsed for that organization and excluded from the public search index.
 
 1. The staff browser extracts text with PDF.js or Mammoth. The recruiter can review or paste text before submitting.
 2. The browser sends a JSON manifest with text, file metadata, a client document ID, and a key shaped like `organizations/{organizationId}/resumes/{documentId}/original.{pdf|docx}`. Each file can be up to 10 MB and the complete request body can be up to 5 MB. Original file bytes stay local.
@@ -126,6 +129,6 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 
 - **2026-11-26** — Added staff signup with verified `@company.ai` email addresses and server-assigned recruiter access.
 
-- **2026-11-27** — Recruiter signup resolves organizations by domain, supports organization creation after OTP validation, and assigns admin or member access. Candidate and resume APIs are restricted to the configured talent-pool operator.
+- **2026-11-27** — Recruiter signup resolves organizations by domain, supports organization creation after OTP validation, and assigns admin or member access. Candidate APIs are restricted to the configured talent-pool operator.
 
 - **2026-11-27** — Required complete organization details and replaced SMTP delivery with temporary console OTPs for development signup.

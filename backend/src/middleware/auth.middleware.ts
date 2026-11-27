@@ -58,3 +58,10 @@ export async function requireTalentPoolAccess(req: Request, _res: Response, next
     await recruiterService.getRecruiter(recruiterId, organizationId)
     next()
 }
+
+
+export async function requireActiveRecruiter(req: Request, _res: Response, next: NextFunction) {
+    const { recruiterId, organizationId } = req.recruiter
+    await recruiterService.getRecruiter(recruiterId, organizationId)
+    next()
+}
