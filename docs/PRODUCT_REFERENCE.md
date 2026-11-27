@@ -48,7 +48,7 @@ The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Develo
 | Recruiter | MongoDB | Organization ID, email, name, role, password hash, and active state |
 | Organization | MongoDB | Staff account grouping |
 | Candidate | MongoDB | Unique email, name, phone, location, skills, years of experience, current role, summary, work history, education, salary fields, notice period, source, and optional source resume links |
-| Resume | MongoDB | Recruiter and organization IDs, optional candidate ID, original filename, storage key, MIME type, byte size, extracted text, parsed profile, status, indexed chunk count, and processing error |
+| Resume | MongoDB | Recruiter and organization IDs, optional candidate ID, original filename, S3 storage key and object URL, MIME type, byte size, extracted text, parsed profile, status, indexed chunk count, and processing error |
 | Qdrant point | Qdrant | Resume chunk text and vector, resume ID, chunk type, filter fields, embedding version, and optional uploader ID |
 
 Candidate identity is the normalized email. Candidate CRUD is independent of resume ingest. The schema supports a last working day with the serving notice period option, which requires a date. The backend PATCH schema currently requires a value to replace an existing salary or notice period.
@@ -66,7 +66,8 @@ All paths below are relative to `/api/v1`. Responses use a JSON envelope with `s
 | `GET /candidates` | JWT | List with name, location city, role, skills, phone, experience and salary ranges, and notice-period filters |
 | `POST /candidates` | JWT | Create a directory record |
 | `GET /candidates/:id`, `PATCH /candidates/:id`, `DELETE /candidates/:id` | JWT | Read, update, or delete a directory record |
-| `POST /resumes` | JWT | Accepts one to 25 JSON document manifests and starts ingestion |
+| `POST /resumes/presign` | JWT | Generates S3 upload URLs scoped to the organization and recruiter |
+| `POST /resumes` | JWT | Verifies S3 object metadata, accepts one to 25 manifests, and starts ingestion |
 | `GET /resumes`, `GET /resumes/:id` | JWT | Paginated history and resume details. The list supports `mine`, `candidateId`, and `recruiterId`. |
 | `POST /recruiters/register/code`, `POST /recruiters/register` | Public in development with a console OTP | Request a code and create or join the organization for its email domain |
 | `POST /recruiters/register/organization` | Public | Check whether the work email domain already has an organization |
@@ -78,7 +79,7 @@ All paths below are relative to `/api/v1`. Responses use a JSON envelope with `s
 Resume uploads, lists, details, and metrics are scoped to the signed-in recruiter’s organization. Non-operator uploads are parsed for that organization and excluded from the public search index.
 
 1. The staff browser extracts text with PDF.js or Mammoth. The recruiter can review or paste text before submitting.
-2. The browser sends a JSON manifest with text, file metadata, a client document ID, and a key shaped like `organizations/{organizationId}/resumes/{documentId}/original.{pdf|docx}`. Each file can be up to 10 MB and the complete request body can be up to 5 MB. Original file bytes stay local.
+2. The browser requests five-minute presigned PUT URLs and uploads original files directly to private S3. It then submits a JSON manifest with the verified original filename, extracted text, and the stable S3 URL and key. Each original file can be up to 10 MB, and the final JSON request can be up to 5 MB.
 3. The API creates resume records and starts ingestion in the Express process. An OpenAI model extracts structured resume fields, which the backend normalizes and validates with Zod.
 4. The indexer deletes earlier points for the same resume ID, chunks the parsed profile, embeds the chunks, and upserts them into Qdrant.
 5. A record goes from `uploaded` through `processing`, `parsed`, and `indexing`. It ends as `ready` when it has indexed chunks, `parsed` when there are zero indexed chunks, or `failed` when processing throws. The staff UI polls recent or active submissions and supports manual refresh.
@@ -106,7 +107,8 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 | Resume manifest submission, processing history, and details | Done |
 | Resume chunk embeddings and global Qdrant search | Done |
 | Automatic candidate linking by email and candidate profile embeddings | Planned |
-| Original file storage and OCR | Planned |
+| Private S3 storage for original files | Done |
+| OCR | Planned |
 | Durable ingestion queue, jobs, shortlists, and conversations | Deferred |
 
 ## 8. Deviations from the earlier reference
@@ -132,3 +134,5 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 - **2026-11-27** — Recruiter signup resolves organizations by domain, supports organization creation after OTP validation, and assigns admin or member access. Candidate APIs are restricted to the configured talent-pool operator.
 
 - **2026-11-27** — Required complete organization details and replaced SMTP delivery with temporary console OTPs for development signup.
+
+- **2026-11-27** — Added direct browser uploads to private S3 and verified original-file metadata during resume submission.

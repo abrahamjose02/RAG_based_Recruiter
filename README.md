@@ -23,6 +23,8 @@ Deeper product rules live in [`docs/PRODUCT_REFERENCE.md`](docs/PRODUCT_REFERENC
 
 ```text
 Recruiter (JWT)
+  POST /api/v1/resumes/presign  Request S3 upload URLs
+  PUT <presigned URL>           Upload original directly to S3
   POST /api/v1/resumes          JSON manifest + extracted text
         │
         ├─ parse (LLM output validated by Zod)
@@ -39,7 +41,7 @@ Anyone
         └─ write an answer from those resumes only
 ```
 
-The API does not accept multipart resume files. The staff browser extracts PDF or DOCX text and sends a JSON manifest. Original file storage (S3) is not wired up yet; the request still includes a storage key for the planned object path.
+The staff browser extracts text, uploads original PDF or DOCX files directly to a private S3 bucket, and sends JSON manifests. Each manifest contains the original filename, S3 key and stable object URL, and extracted text.
 
 ## Prerequisites
 
@@ -135,7 +137,8 @@ Base path: `/api/v1`. Successful responses use `{ "success": true, "data": ... }
 | `POST` | `/candidates` | JWT | Create a candidate by hand. |
 | `PATCH` | `/candidates/:id` | JWT | Update a candidate. |
 | `DELETE` | `/candidates/:id` | JWT | Delete a candidate. |
-| `POST` | `/resumes` | JWT | Ingest one to 25 resume manifests. |
+| `POST` | `/resumes/presign` | JWT | Return short-lived S3 PUT URLs for one to 25 resume files. |
+| `POST` | `/resumes` | JWT | Verify the uploaded S3 objects and ingest one to 25 resume manifests. |
 | `GET` | `/resumes` | JWT | List resumes for the signed-in recruiter’s organization. `mine=true` limits the list to the caller. |
 | `GET` | `/resumes/:id` | JWT | One resume in the signed-in recruiter’s organization. |
 | `GET` | `/resumes/metrics` | JWT | Organization resume total and counts by status. |
@@ -155,27 +158,45 @@ The backend matches the exact email domain. Older records without a stored domai
 
 Set `TALENT_POOL_ORGANIZATION_ID` to the organization that runs the existing candidate and resume workspace. `STAFF_SIGNUP_ORGANIZATION_ID` remains a fallback for older configurations. Other organizations can sign up and sign in to view profile details, metrics, and their own organization’s resume resources. The shared candidate directory and public resume indexing stay restricted to the operator.
 
-Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume with no indexed chunks stays `parsed`. Candidate directory records are managed separately.
+### Configure S3 resume uploads
 
-```bash
-curl -s http://localhost:5001/api/v1/resumes \
-  -H "Authorization: Bearer <token>" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "documents": [{
-      "clientDocumentId": "doc-1",
-      "file": {
-        "name": "rahul-sharma.pdf",
-        "mimeType": "application/pdf",
-        "size": 12000
-      },
-      "storage": {
-        "key": "organizations/<organizationId>/resumes/<uuid>/original.pdf"
-      },
-      "extractedText": "Rahul Sharma\nrahul@example.com\nSenior Backend Engineer, Bangalore..."
-    }]
-  }'
+Set `AWS_REGION` and `S3_RESUME_BUCKET` in `backend/.env`. Keep the bucket private. The backend uses the AWS SDK credential chain, such as an AWS profile for local development or an IAM role in production. Grant the backend `s3:PutObject` and `s3:GetObject` (for object metadata checks) for the bucket’s `organizations/*` object prefix.
+
+Set the bucket CORS rules to allow the frontend origin and the headers used by the presigned PUT. Replace the origin below with your deployed frontend origin when applicable.
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:3000"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type", "If-None-Match"],
+    "MaxAgeSeconds": 300
+  }
+]
 ```
+
+The browser requests upload URLs using `POST /api/v1/resumes/presign` with `documents` containing `clientDocumentId` (UUID), `mimeType`, and `size` in bytes. It then PUTs each original file using the returned URL and headers. The URLs expire after five minutes. Finally, it calls `POST /api/v1/resumes` with documents shaped like this:
+
+```json
+{
+  "documents": [{
+    "clientDocumentId": "86d9e739-20a9-4da9-b6a3-0f662558e558",
+    "file": {
+      "name": "rahul-sharma.pdf",
+      "mimeType": "application/pdf",
+      "size": 12000
+    },
+    "storage": {
+      "key": "organizations/<organizationId>/resumes/<recruiterId>/86d9e739-20a9-4da9-b6a3-0f662558e558/original.pdf",
+      "url": "https://s3.ap-south-1.amazonaws.com/<bucket>/organizations/<organizationId>/resumes/<recruiterId>/86d9e739-20a9-4da9-b6a3-0f662558e558/original.pdf"
+    },
+    "extractedText": "Rahul Sharma\nrahul@example.com\nSenior Backend Engineer, Bangalore..."
+  }]
+}
+```
+
+Use the `storage` object returned by the presign endpoint. S3 accepts PDFs and DOCX files up to 10 MB each, and the final Express manifest is limited to 5 MB per request. Resume records created before S3 support remain readable and have no stored S3 URL.
+
 
 Search:
 
@@ -209,5 +230,4 @@ Talent is one pool. An organization groups in-house staff for login. It does not
 
 ## What is not built yet
 
-- Uploading original resume bytes to object storage
 - OCR, background job queues, and job or shortlist records

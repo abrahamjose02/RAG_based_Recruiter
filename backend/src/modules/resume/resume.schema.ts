@@ -6,25 +6,38 @@ const objectIdString = z
     .trim()
     .regex(/^[a-fA-F0-9]{24}$/,"Invalid ID")
 
+const uploadFileSchema = z.object({
+    clientDocumentId: z.uuid(),
+    mimeType: z.enum(RESUME_ALLOWED_MIME_TYPES),
+    size: z.number().int().positive().max(10 * 1024 * 1024),
+});
+
+export const presignResumeSchema = z.object({
+    body: z.object({ documents: z.array(uploadFileSchema).min(1).max(25) }),
+});
+
+export type PresignResumeInput = z.infer<typeof presignResumeSchema>["body"];
+
 export const uploadResumeSchema = z.object({
     body:z.object({
         candidateId:objectIdString.optional(),
         documents:z
             .array(
                 z.object({
-                    clientDocumentId:z.string().trim().min(1),
+                    clientDocumentId:uploadFileSchema.shape.clientDocumentId,
                     file:z.object({
-                        name:z.string().trim().min(1),
-                        mimeType:z.enum(RESUME_ALLOWED_MIME_TYPES),
-                        size:z.number().int().positive().max(10 * 1024 * 1024),
+                        name: z.string().max(255).refine((name) => name.trim().length > 0, "Original filename is required"),
+                        mimeType:uploadFileSchema.shape.mimeType,
+                        size:uploadFileSchema.shape.size,
                     }),
                     storage:z.object({
+                        url: z.url({ protocol: /^https$/ }),
                         key:z
                             .string()
                             .trim()
                             .min(1)
                             .regex(
-                                /^organizations\/[^/]+\/resumes\/[^/]+\/original\.(pdf|docx)$/i,
+                                /^organizations\/[^/]+\/resumes\/[^/]+\/[^/]+\/original\.(pdf|docx)$/i,
                                 "Invalid resume storage key"
                             ),
                     }),

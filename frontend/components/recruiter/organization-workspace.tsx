@@ -142,7 +142,6 @@ export function OrganizationWorkspace({
         {section === "resources" && (
           <ResumeWorkspace
             token={token}
-            organizationId={account.organizationId}
             publishToTalentPool={account.canAccessTalentPool}
           />
         )}

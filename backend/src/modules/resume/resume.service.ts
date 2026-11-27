@@ -4,19 +4,21 @@ import { canAccessTalentPool } from "../recruiter/recruiter.service";
 import { scheduleResumeIngest } from "./resume.ingest";
 import { resumeRepository, type ResumeQueryFilter, type FindManyResumesOptions, CreateResumeRecordInput } from "./resume.repository";
 
-function assertStorageKeyBelongsToOrganization(documents:CreateResumeRecordInput["documents"],organizationId:string):void{
-    const prefix = `organizations/${organizationId}/resumes/`;
-
-    for(const document of documents){
-        if(!document.storage.key.toLowerCase().startsWith(prefix.toLowerCase())){
-            throw new AppError("Resume storage key does not belong to this organization", 400);
-        }
-    }
-}
+import { presignResumeUpload, verifyResumeUpload } from "./resume.storage";
+import type { PresignResumeInput } from "./resume.schema";
 
 class ResumeService {
+    async presignUploads(documents: PresignResumeInput["documents"], organizationId: string, recruiterId: string) {
+        if (new Set(documents.map((document) => document.clientDocumentId)).size !== documents.length) {
+            throw new AppError("Each resume in the batch must have a unique document ID", 400);
+        }
+        return Promise.all(documents.map((document) => presignResumeUpload(document, organizationId, recruiterId)));
+    }
+
     async createResume(input: CreateResumeRecordInput) {
-        assertStorageKeyBelongsToOrganization(input.documents,input.organizationId)
+        if (new Set(input.documents.map((document) => document.clientDocumentId)).size !== input.documents.length) {
+            throw new AppError("Each resume in the batch must have a unique document ID", 400);
+        }
         const publishToTalentPool = canAccessTalentPool(input.organizationId);
         if (input.candidateId) {
             if (!publishToTalentPool) {
@@ -29,13 +31,16 @@ class ResumeService {
             }
         }
 
-        const resumes = await resumeRepository.createMany(input);
-
-        for(const resume of resumes){
-            scheduleResumeIngest(resume, publishToTalentPool)
+        await Promise.all(input.documents.map(({ clientDocumentId, file, storage }) =>
+            verifyResumeUpload({ clientDocumentId, ...file }, storage, input.organizationId, input.recruiterId)
+        ));
+        const resumes = [];
+        for (const document of input.documents) {
+            const { resume, created } = await resumeRepository.saveUpload(input, document);
+            if (created) scheduleResumeIngest(resume, publishToTalentPool);
+            resumes.push(resume);
         }
-
-        return resumes
+        return resumes;
     }
 
     async getResumes(filter: ResumeQueryFilter, options: FindManyResumesOptions = {}) {

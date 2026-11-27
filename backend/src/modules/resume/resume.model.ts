@@ -115,13 +115,13 @@ const resumeSchema = new Schema<Resume>(
         },
         originalFilename:{
             type:String,
-            required:true,
-            trim:true
+            required:true
         },
         storageKey:{
             type:String,
             required:true
         },
+        storageUrl: { type: String, unique: true, sparse: true },
         mimeType:{
             type:String,
             required:true

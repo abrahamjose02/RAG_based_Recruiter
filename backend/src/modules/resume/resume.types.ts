@@ -25,6 +25,7 @@ export interface ResumeDocumentManifest{
     };
     storage:{
         key:string;
+        url:string;
     };
     extractedText:string;
 }
@@ -67,6 +68,7 @@ export interface Resume{
     clientDocumentId:string;
     originalFilename:string;
     storageKey:string;
+    storageUrl?:string;
     mimeType:string;
     sizeBytes:number;
     extractedText:string;

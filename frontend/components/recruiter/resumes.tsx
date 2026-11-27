@@ -36,11 +36,9 @@ type Draft = ResumeManifestInput & { extractionError?: string }
 
 export function ResumeWorkspace({
   token,
-  organizationId,
   publishToTalentPool,
 }: {
   token: string
-  organizationId: string
   publishToTalentPool: boolean
 }) {
   const [page, setPage] = useState(1)
@@ -72,7 +70,6 @@ export function ResumeWorkspace({
       <div id="resume-upload" hidden={!showUpload}>
         <ResumeUpload
           token={token}
-          organizationId={organizationId}
           publishToTalentPool={publishToTalentPool}
           onUploaded={(records) => {
             setPage(1)
@@ -182,12 +179,10 @@ export function ResumeWorkspace({
 
 function ResumeUpload({
   token,
-  organizationId,
   publishToTalentPool,
   onUploaded,
 }: {
   token: string
-  organizationId: string
   publishToTalentPool: boolean
   onUploaded: (records: ResumeRecord[]) => void
 }) {
@@ -195,7 +190,7 @@ function ResumeUpload({
   const [reading, setReading] = useState(false)
   const [fileErrors, setFileErrors] = useState<string[]>([])
   const upload = useMutation({
-    mutationFn: () => uploadResumeManifests(organizationId, drafts, token),
+    mutationFn: () => uploadResumeManifests(drafts, token),
     onSuccess: (records) => {
       setDrafts([])
       setFileErrors([])
@@ -227,9 +222,8 @@ function ResumeUpload({
       }
       const draft: Draft = {
         id: crypto.randomUUID(),
-        fileName: file.name,
+        file,
         extension,
-        size: file.size,
         extractedText: "",
       }
       try {
@@ -265,8 +259,8 @@ function ResumeUpload({
       <h2>Submit resumes</h2>
       <p className="text-muted-foreground">
         Choose up to 25 PDFs or DOCX files, up to 10 MB each. Review the
-        extracted text before submission. The original files stay on your
-        device.
+        extracted text before submission. The original files are uploaded to
+        private object storage.
       </p>
       <p className="text-sm text-muted-foreground">
         {publishToTalentPool
@@ -288,13 +282,13 @@ function ResumeUpload({
               key={draft.id}
               className="grid gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]"
             >
-              <p className="font-medium">{draft.fileName}</p>
+              <p className="font-medium">{draft.file.name}</p>
               {draft.extractionError && (
                 <p className="text-sm text-muted-foreground">
                   {draft.extractionError}
                 </p>
               )}
-              <Field label={`Extracted text for ${draft.fileName}`}>
+              <Field label={`Extracted text for ${draft.file.name}`}>
                 <textarea
                   rows={4}
                   required

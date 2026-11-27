@@ -35,34 +35,81 @@ export const resumeMimeTypes = {
 
 export type ResumeManifestInput = {
   id: string
-  fileName: string
+  file: File
   extension: keyof typeof resumeMimeTypes
-  size: number
   extractedText: string
 }
 
+type PresignedResume = {
+  clientDocumentId: string
+  storage: { key: string; url: string }
+  uploadUrl: string
+  headers: Record<string, string>
+}
+
 export async function uploadResumeManifests(
-  organizationId: string,
   input: ResumeManifestInput[],
   token: string
 ) {
-  const body = {
-    documents: input.map(
-      ({ id, fileName, extension, size, extractedText }) => ({
-        clientDocumentId: id,
-        file: { name: fileName, mimeType: resumeMimeTypes[extension], size },
-        storage: {
-          key: `organizations/${organizationId}/resumes/${id}/original.${extension}`,
+  const files = input.map(({ id, file, extension }) => ({
+    clientDocumentId: id,
+    mimeType: resumeMimeTypes[extension],
+    size: file.size,
+  }))
+  const targets = await api<PresignedResume[]>("/api/v1/resumes/presign", {
+    method: "POST",
+    token,
+    body: { documents: files },
+  })
+  const byId = new Map(
+    targets.map((target) => [target.clientDocumentId, target])
+  )
+  const uploads = input.map((draft, index) => {
+    const target = byId.get(draft.id)
+    if (!target)
+      throw new Error(`Could not prepare the upload for ${draft.file.name}.`)
+    return {
+      draft,
+      target,
+      manifest: {
+        clientDocumentId: draft.id,
+        file: {
+          name: draft.file.name,
+          mimeType: files[index].mimeType,
+          size: draft.file.size,
         },
-        extractedText: extractedText.trim(),
-      })
-    ),
-  }
+        storage: target.storage,
+        extractedText: draft.extractedText.trim(),
+      },
+    }
+  })
+  const body = { documents: uploads.map(({ manifest }) => manifest) }
   if (new TextEncoder().encode(JSON.stringify(body)).length > 5 * 1024 * 1024) {
     throw new Error(
       "This batch exceeds the API limit. Submit fewer resumes at a time."
     )
   }
+
+  for (let offset = 0; offset < uploads.length; offset += 3) {
+    const results = await Promise.allSettled(
+      uploads.slice(offset, offset + 3).map(async ({ draft, target }) => {
+        const response = await fetch(target.uploadUrl, {
+          method: "PUT",
+          headers: target.headers,
+          body: draft.file,
+        }).catch(() => undefined)
+        // A retry can find an existing object. The backend still checks its metadata.
+        if (!response || (!response.ok && response.status !== 412)) {
+          throw new Error(
+            `Could not upload ${draft.file.name} to S3. Try the submission again.`
+          )
+        }
+      })
+    )
+    const failure = results.find((result) => result.status === "rejected")
+    if (failure) throw failure.reason
+  }
+
   return api<ResumeDocument[]>("/api/v1/resumes", {
     method: "POST",
     token,

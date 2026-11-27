@@ -20,21 +20,33 @@ export type CreateResumeRecordInput = UploadResumeInput & {
     recruiterId:string
 }
 class ResumeRepository {
-    async createMany(input: CreateResumeRecordInput): Promise<ResumeDocument[]> {
-        const resumes = input.documents.map((document) => ({
-            organizationId:input.organizationId,
-            recruiterId:input.recruiterId,
-            ...(input.candidateId ? {candidateId:input.candidateId} : {}),
-            clientDocumentId: document.clientDocumentId,
-            originalFilename: document.file.name,
-            storageKey: document.storage.key,
-            mimeType: document.file.mimeType,
-            sizeBytes: document.file.size,
-            extractedText: document.extractedText,
-            status: "uploaded" as const,
-        }));
-
-        return ResumeModel.insertMany(resumes, { ordered: true });
+    async saveUpload(input: CreateResumeRecordInput, document: CreateResumeRecordInput["documents"][number]) {
+        await ResumeModel.init();
+        const filter = {
+            organizationId: input.organizationId,
+            recruiterId: input.recruiterId,
+            storageUrl: document.storage.url,
+        };
+        const result = await ResumeModel.updateOne(filter, {
+            $setOnInsert: {
+                ...filter,
+                ...(input.candidateId ? { candidateId: input.candidateId } : {}),
+                clientDocumentId: document.clientDocumentId,
+                originalFilename: document.file.name,
+                storageKey: document.storage.key,
+                mimeType: document.file.mimeType,
+                sizeBytes: document.file.size,
+                extractedText: document.extractedText,
+                status: "uploaded",
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+        }, { upsert: true, runValidators: true, timestamps: false }).catch((error: unknown) => {
+            if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) return null;
+            throw error;
+        });
+        const resume = await ResumeModel.findOne(filter).orFail();
+        return { resume, created: result?.upsertedCount === 1 };
     }
 
     async findById(id: string, organizationId: string): Promise<ResumeDocument | null> {

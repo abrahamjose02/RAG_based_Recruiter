@@ -1,8 +1,8 @@
 import { Router, type RequestHandler } from "express";
 import { AppError } from "../../errors/app-error";
 import { validate } from "../../middleware/validation.middleware";
-import { createResume, getResumeById, getResumeMetrics, getResumes } from "./resume.controller";
-import { listResumeSchema, resumeIdSchema, uploadResumeSchema } from "./resume.schema";
+import { createResume, getResumeById, getResumeMetrics, getResumes, presignResumeUploads } from "./resume.controller";
+import { listResumeSchema, presignResumeSchema, resumeIdSchema, uploadResumeSchema } from "./resume.schema";
 import { authMiddleware, requireActiveRecruiter } from "../../middleware/auth.middleware";
 
 const resumeRouter = Router();
@@ -22,6 +22,7 @@ const rejectMultipartResumeUploads: RequestHandler = (req, _res, next) => {
     next();
 };
 
+resumeRouter.post("/presign", validate(presignResumeSchema), presignResumeUploads);
 resumeRouter.post("/",rejectMultipartResumeUploads, validate(uploadResumeSchema), createResume);
 resumeRouter.get("/",validate(listResumeSchema), getResumes);
 resumeRouter.get("/metrics", getResumeMetrics);

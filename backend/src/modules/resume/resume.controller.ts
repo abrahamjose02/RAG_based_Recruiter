@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { resumeService } from "./resume.service";
-import type { ListResumesQuery, ResumeIdParams, UploadResumeInput } from "./resume.schema";
+import type { ListResumesQuery, PresignResumeInput, ResumeIdParams, UploadResumeInput } from "./resume.schema";
 
 export async function createResume(
     req: Request<Record<string, never>, unknown, UploadResumeInput>,
@@ -47,5 +47,12 @@ export async function getResumeById(req: Request<ResumeIdParams>, res: Response)
 
 export async function getResumeMetrics(req: Request, res: Response): Promise<void> {
     const data = await resumeService.getResumeMetrics(req.recruiter.organizationId);
+    res.status(200).json({ success: true, data });
+}
+
+
+export async function presignResumeUploads(req: Request<Record<string, never>, unknown, PresignResumeInput>, res: Response) {
+    const { organizationId, recruiterId } = req.recruiter;
+    const data = await resumeService.presignUploads(req.body.documents, organizationId, recruiterId);
     res.status(200).json({ success: true, data });
 }

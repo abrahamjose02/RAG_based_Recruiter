@@ -23,6 +23,8 @@ const envSchema = z.object({
                 message: "MONGODB_URI must be a solid mongoDB connection string",
             },
         ),
+    AWS_REGION: optionalSecret,
+    S3_RESUME_BUCKET: optionalSecret,
     CORS_ORIGIN: z.string().default("http://localhost:3000"),
     TALENT_POOL_ORGANIZATION_ID: z.string().trim().regex(/^[a-fA-F0-9]{24}$/).optional().or(z.literal("")),
     STAFF_SIGNUP_ORGANIZATION_ID: z.string().trim().regex(/^[a-fA-F0-9]{24}$/).optional().or(z.literal("")),
