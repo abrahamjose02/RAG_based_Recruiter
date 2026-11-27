@@ -29,7 +29,7 @@ export async function updateOrganization(req:Request<organizationIdIParams,unkno
 
     res.status(200).json({
         success:true,
-        data:updateOrganization
+        data:updatedOrganization
     })
 }
 

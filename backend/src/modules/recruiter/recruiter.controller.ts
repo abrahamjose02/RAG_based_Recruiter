@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { CreateRecruiterInput, RecruiterIdParams, RecruiterLoginInput } from "./recruiter.schema";
-import { sendStaffSignupCode } from "./staff-signup";
-import { recruiterService } from "./recruiter.service";
+import { canAccessTalentPool, recruiterService } from "./recruiter.service";
 
 declare global{
     namespace Express{
@@ -16,9 +15,14 @@ declare global{
     }
 }
 
+export async function lookupSignupOrganization(req: Request<Record<string, never>, unknown, { email: string }>, res: Response): Promise<void> {
+    const data = await recruiterService.lookupSignupOrganization(req.body.email)
+    res.status(200).json({ success: true, data })
+}
+
 export async function requestSignupCode(req: Request<Record<string, never>, unknown, { email: string }>, res: Response): Promise<void> {
-    await sendStaffSignupCode(req.body.email)
-    res.status(202).json({ success: true, data: { sent: true } })
+    const data = await recruiterService.requestSignupCode(req.body.email)
+    res.status(202).json({ success: true, data })
 }
 
 export async function registerRecruiter(req:Request<Record<string,never>,unknown,CreateRecruiterInput>,res:Response):Promise<void>{
@@ -44,7 +48,7 @@ export async function getRecruiter(req:Request,res:Response):Promise<void>{
 
     res.status(200).json({
         success:true,
-        data:recruiter
+        data: { ...recruiter.toObject(), canAccessTalentPool: canAccessTalentPool(req.recruiter.organizationId) }
     })
 }
 

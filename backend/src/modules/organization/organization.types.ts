@@ -1,5 +1,6 @@
 export interface Organization {
   _id?: string;
+  domain?: string;
   name: string;
   industry?: string;
   description?: string;

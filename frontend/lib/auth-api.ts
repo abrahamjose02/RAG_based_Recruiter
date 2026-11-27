@@ -14,10 +14,25 @@ export function loginRecruiter(email: string, password: string) {
 }
 
 export function getCurrentRecruiter(token: string) {
-  return api<Omit<SessionRecruiter, "id"> & { _id: string }>(
-    "/api/v1/recruiters/me",
-    { token }
-  ).then(({ _id, ...recruiter }) => ({ ...recruiter, id: _id }))
+  return api<
+    Omit<SessionRecruiter, "id"> & { _id: string; canAccessTalentPool: boolean }
+  >("/api/v1/recruiters/me", { token }).then(({ _id, ...recruiter }) => ({
+    ...recruiter,
+    id: _id,
+  }))
+}
+
+export type SignupOrganization = {
+  domain: string
+  organization: { name: string } | null
+  missingFields: ("name" | "industry" | "website" | "description")[]
+}
+
+export function lookupSignupOrganization(email: string) {
+  return api<SignupOrganization>("/api/v1/recruiters/register/organization", {
+    method: "POST",
+    body: { email },
+  })
 }
 
 export function requestSignupCode(email: string) {
@@ -33,6 +48,12 @@ export function registerRecruiter(input: {
   lastName: string
   password: string
   verificationCode: string
+  organization?: {
+    name?: string
+    industry?: string
+    website?: string
+    description?: string
+  }
 }) {
   return api<LoginResult>("/api/v1/recruiters/register", {
     method: "POST",

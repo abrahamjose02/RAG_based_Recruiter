@@ -2,11 +2,11 @@ import { Router } from "express";
 import { validate } from "../../middleware/validation.middleware";
 import { createCandidateSchema,updateCandidateSchema,candidateIdSchema,listCandidatesSchema } from "./candidate.schema";
 import { createCandidate,getCandidateById,getCandidates,updateCandidate,deleteCandidate } from "./candidate.controller";
-import { authMiddleware } from "../../middleware/auth.middleware";
+import { authMiddleware, requireTalentPoolAccess } from "../../middleware/auth.middleware";
 
 const candidateRouter = Router()
 
-candidateRouter.use(authMiddleware)
+candidateRouter.use(authMiddleware, requireTalentPoolAccess)
 
 candidateRouter.post("/",validate(createCandidateSchema),createCandidate)
 candidateRouter.get("/",validate(listCandidatesSchema),getCandidates)

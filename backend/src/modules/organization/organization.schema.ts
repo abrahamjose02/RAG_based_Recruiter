@@ -1,13 +1,13 @@
 import z from "zod";
 
-export const CreateOrganizationSchema = z.object({
-    body: z.object({
-        name:z.string().min(1,'Organization name is required').max(255),
-        industry:z.string().optional(),
-        description:z.string().optional(),
-        website:z.string().url().optional()
-    })
-});
+export const organizationDetailsSchema = z.object({
+    name: z.string().trim().min(1, "Organization name is required").max(255),
+    industry: z.string().trim().max(120).optional(),
+    description: z.string().trim().max(2000).optional(),
+    website: z.url({ protocol: /^https?$/i }).optional(),
+})
+
+export const CreateOrganizationSchema = z.object({ body: organizationDetailsSchema })
 
 export const organizationIdSchema = z.object({
     params:z.object({

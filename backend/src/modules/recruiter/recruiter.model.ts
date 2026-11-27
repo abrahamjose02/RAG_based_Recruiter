@@ -14,6 +14,7 @@ const recruiterSchema = new Schema<Recruiter>(
             required:true,
             lowercase:true
         },
+        foundingOrganizationId: { type: Schema.Types.ObjectId, select: false, unique: true, sparse: true },
         verifiedSignupEmail: { type: String, select: false, unique: true, sparse: true },
         firstName:{
             type:String,

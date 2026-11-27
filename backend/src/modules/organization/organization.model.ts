@@ -3,6 +3,7 @@ import type { Organization } from "./organization.types.ts";
 
 const organizationSchema = new Schema<Organization>(
     {
+        domain: { type: String, unique: true, sparse: true, lowercase: true },
         name:{
             type:String,
             required:true,

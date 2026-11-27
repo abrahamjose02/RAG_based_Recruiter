@@ -1,13 +1,21 @@
 "use client"
 
-import { useState, useSyncExternalStore, type FormEvent } from "react"
+import {
+  useId,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type FormEvent,
+} from "react"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import {
+  Eye,
+  EyeOff,
   Files,
   LoaderCircle,
   LogIn,
   LogOut,
-  Mail,
+  KeyRound,
   UserRoundPlus,
   UsersRound,
 } from "lucide-react"
@@ -16,6 +24,8 @@ import { ApiError } from "@/lib/api"
 import {
   getCurrentRecruiter,
   loginRecruiter,
+  lookupSignupOrganization,
+  type SignupOrganization,
   registerRecruiter,
   requestSignupCode,
 } from "@/lib/auth-api"
@@ -54,14 +64,21 @@ export function StaffWorkspace() {
 function StaffAuth() {
   const [mode, setMode] = useState<"login" | "signup">("login")
   const [email, setEmail] = useState("")
-  const [codeSent, setCodeSent] = useState(false)
+  const [step, setStep] = useState<"account" | "organization" | "verify">(
+    "account"
+  )
+  const [signupOrganization, setSignupOrganization] =
+    useState<SignupOrganization>()
+  const codeSent = step === "verify"
+  const missingFields = signupOrganization?.missingFields ?? []
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
   const signingUp = mode === "signup"
 
   function switchMode() {
     setMode(signingUp ? "login" : "signup")
-    setCodeSent(false)
+    setStep("account")
+    setSignupOrganization(undefined)
     setError("")
   }
 
@@ -73,26 +90,82 @@ function StaffAuth() {
     const password = String(fields.get("password") ?? "")
     setError("")
 
-    if (signingUp && address.split("@").at(-1) !== "company.ai") {
-      setError("Use your @company.ai work email.")
+    const firstName = String(fields.get("firstName") ?? "").trim()
+    const lastName = String(fields.get("lastName") ?? "").trim()
+    if (signingUp) {
+      if (!firstName || !lastName) {
+        setError("Enter your first and last name.")
+        return
+      }
+      if (password !== fields.get("confirmPassword")) {
+        setError("Passwords do not match.")
+        return
+      }
+      if (
+        password.length < 8 ||
+        !/[A-Z]/.test(password) ||
+        !/[0-9]/.test(password)
+      ) {
+        setError(
+          "Use at least 8 characters, including an uppercase letter and a number."
+        )
+        return
+      }
+      if (new TextEncoder().encode(password).length > 72) {
+        setError("Password is too long.")
+        return
+      }
+    }
+
+    const organization = missingFields.length
+      ? {
+          name:
+            String(fields.get("organizationName") ?? "").trim() || undefined,
+          website: String(fields.get("website") ?? "").trim() || undefined,
+          industry: String(fields.get("industry") ?? "").trim() || undefined,
+          description:
+            String(fields.get("description") ?? "").trim() || undefined,
+        }
+      : undefined
+    if (organization && missingFields.some((field) => !organization[field])) {
+      setError("Complete all required organization details.")
       return
+    }
+    if (organization?.website) {
+      const website = new URL(organization.website)
+      const domain = signupOrganization?.domain
+      if (
+        !["http:", "https:"].includes(website.protocol) ||
+        (website.hostname !== domain && website.hostname !== `www.${domain}`)
+      ) {
+        setError("Enter an HTTP or HTTPS website on your work email domain.")
+        return
+      }
     }
 
     setPending(true)
     try {
       if (!signingUp) {
         writeSession(await loginRecruiter(address, password))
-      } else if (!codeSent) {
-        await requestSignupCode(address)
+      } else if (step === "account") {
+        const match = await lookupSignupOrganization(address)
+        if (!match.missingFields.length) {
+          await requestSignupCode(address)
+        }
         setEmail(address)
-        setCodeSent(true)
+        setSignupOrganization(match)
+        setStep(match.missingFields.length ? "organization" : "verify")
+      } else if (step === "organization") {
+        await requestSignupCode(address)
+        setStep("verify")
       } else {
         writeSession(
           await registerRecruiter({
             email: address,
             password,
-            firstName: String(fields.get("firstName")).trim(),
-            lastName: String(fields.get("lastName")).trim(),
+            firstName,
+            lastName,
+            organization,
             verificationCode: String(fields.get("verificationCode")).trim(),
           })
         )
@@ -111,16 +184,31 @@ function StaffAuth() {
   const action = signingUp
     ? codeSent
       ? "Create account"
-      : "Send verification code"
+      : step === "organization"
+        ? "Generate OTP"
+        : "Continue"
     : "Sign in"
-  const ActionIcon = signingUp ? (codeSent ? UserRoundPlus : Mail) : LogIn
+  const enteringOrganization = signingUp && missingFields.length > 0
+  const ActionIcon = signingUp ? (codeSent ? UserRoundPlus : KeyRound) : LogIn
 
   return (
     <div className="mx-auto grid w-full max-w-md gap-5 sm:mt-10">
-      <h1>{signingUp ? "Staff sign-up" : "Staff sign-in"}</h1>
+      <h1>
+        {step === "organization"
+          ? "Organization details"
+          : codeSent
+            ? "Enter verification code"
+            : signingUp
+              ? "Staff sign-up"
+              : "Staff sign-in"}
+      </h1>
       <p className="text-muted-foreground">
         {signingUp
-          ? "Create a recruiter account with your @company.ai work email."
+          ? step === "organization"
+            ? `Set up the organization for ${signupOrganization?.domain}.`
+            : codeSent
+              ? "Enter the six-digit OTP from the backend console."
+              : "Create a recruiter account with your organization’s work email."
           : "Sign in with your recruiter account to manage candidates and submit resumes."}
       </p>
       <form
@@ -128,39 +216,8 @@ function StaffAuth() {
         onSubmit={submit}
         className="recruiter-panel recruiter-section"
       >
-        <label className="recruiter-field">
-          {signingUp ? "Work email" : "Email"}
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            readOnly={pending || codeSent}
-            aria-describedby={codeSent ? "signup-code-help" : undefined}
-          />
-        </label>
-        {signingUp && codeSent && (
-          <>
-            <p
-              id="signup-code-help"
-              role="status"
-              className="text-sm text-muted-foreground"
-            >
-              Check your work email and paste the verification code below.
-            </p>
-            <label className="recruiter-field">
-              Verification code
-              <input
-                name="verificationCode"
-                autoComplete="one-time-code"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={512}
-                required
-              />
-            </label>
+        <div className={step === "account" ? "grid gap-4" : "hidden"}>
+          {signingUp && (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="recruiter-field">
                 First name
@@ -181,14 +238,24 @@ function StaffAuth() {
                 />
               </label>
             </div>
-          </>
-        )}
-        {(!signingUp || codeSent) && (
+          )}
           <label className="recruiter-field">
-            Password
+            {signingUp ? "Work email" : "Email"}
             <input
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              readOnly={pending || codeSent}
+              aria-describedby={codeSent ? "signup-code-help" : undefined}
+            />
+          </label>
+          <div className="grid gap-1.5">
+            <PasswordField
+              label="Password"
               name="password"
-              type="password"
               autoComplete={signingUp ? "new-password" : "current-password"}
               minLength={signingUp ? 8 : undefined}
               aria-describedby={signingUp ? "signup-password-help" : undefined}
@@ -203,7 +270,79 @@ function StaffAuth() {
                 number.
               </span>
             )}
-          </label>
+          </div>
+          {signingUp && (
+            <PasswordField
+              label="Confirm password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              required
+            />
+          )}
+        </div>
+        {enteringOrganization && (
+          <div className={step === "organization" ? "grid gap-4" : "hidden"}>
+            {missingFields.includes("name") && (
+              <label className="recruiter-field">
+                Organization name
+                <input
+                  name="organizationName"
+                  autoComplete="organization"
+                  maxLength={255}
+                  required
+                />
+              </label>
+            )}
+            {missingFields.includes("website") && (
+              <label className="recruiter-field">
+                Website
+                <input name="website" type="url" autoComplete="url" required />
+              </label>
+            )}
+            {missingFields.includes("industry") && (
+              <label className="recruiter-field">
+                Industry
+                <input name="industry" maxLength={120} required />
+              </label>
+            )}
+            {missingFields.includes("description") && (
+              <label className="recruiter-field">
+                Description
+                <textarea
+                  name="description"
+                  rows={3}
+                  maxLength={2000}
+                  required
+                />
+              </label>
+            )}
+          </div>
+        )}
+        {signingUp && codeSent && (
+          <>
+            <p
+              id="signup-code-help"
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              {signupOrganization?.organization
+                ? `You’re joining ${signupOrganization.organization.name}.`
+                : "Enter the OTP to finish setting up your organization."}
+            </p>
+            <label className="recruiter-field">
+              Verification code
+              <input
+                name="verificationCode"
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+              />
+            </label>
+          </>
         )}
         {error && (
           <p className="recruiter-error" role="alert">
@@ -221,17 +360,18 @@ function StaffAuth() {
           )}
           {pending ? "Please wait…" : action}
         </Button>
-        {signingUp && codeSent && (
+        {signingUp && step !== "account" && (
           <Button
             type="button"
             variant="ghost"
             disabled={pending}
             onClick={() => {
-              setCodeSent(false)
+              setStep("account")
+              setSignupOrganization(undefined)
               setError("")
             }}
           >
-            Change email or request a new code
+            Back to account details
           </Button>
         )}
         <div className="flex flex-wrap items-center justify-center gap-1 text-sm">
@@ -248,6 +388,40 @@ function StaffAuth() {
           </Button>
         </div>
       </form>
+    </div>
+  )
+}
+
+function PasswordField({
+  label,
+  ...inputProps
+}: Omit<ComponentProps<"input">, "type" | "id"> & { label: string }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const Icon = visible ? EyeOff : Eye
+
+  return (
+    <div className="recruiter-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input
+          {...inputProps}
+          id={id}
+          type={visible ? "text" : "password"}
+          className="pr-12"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="absolute inset-y-0 right-1 my-auto text-muted-foreground"
+          aria-controls={id}
+          aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          onClick={() => setVisible(!visible)}
+        >
+          <Icon aria-hidden="true" />
+        </Button>
+      </div>
     </div>
   )
 }
@@ -318,31 +492,48 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
           Sign out
         </Button>
       </div>
-      <nav className="flex gap-2" aria-label="Staff workspace">
-        <Button
-          variant={view === "candidates" ? "default" : "outline"}
-          aria-pressed={view === "candidates"}
-          onClick={() => setView("candidates")}
-        >
-          <UsersRound aria-hidden="true" />
-          Candidates
-        </Button>
-        <Button
-          variant={view === "resumes" ? "default" : "outline"}
-          aria-pressed={view === "resumes"}
-          onClick={() => setView("resumes")}
-        >
-          <Files aria-hidden="true" />
-          Resumes
-        </Button>
-      </nav>
-      {view === "candidates" ? (
-        <CandidateWorkspace token={token} />
+      {account.data.canAccessTalentPool ? (
+        <>
+          <nav className="flex gap-2" aria-label="Staff workspace">
+            <Button
+              variant={view === "candidates" ? "default" : "outline"}
+              aria-pressed={view === "candidates"}
+              onClick={() => setView("candidates")}
+            >
+              <UsersRound aria-hidden="true" />
+              Candidates
+            </Button>
+            <Button
+              variant={view === "resumes" ? "default" : "outline"}
+              aria-pressed={view === "resumes"}
+              onClick={() => setView("resumes")}
+            >
+              <Files aria-hidden="true" />
+              Resumes
+            </Button>
+          </nav>
+          {view === "candidates" ? (
+            <CandidateWorkspace token={token} />
+          ) : (
+            <ResumeWorkspace
+              token={token}
+              organizationId={account.data.organizationId}
+            />
+          )}
+        </>
       ) : (
-        <ResumeWorkspace
-          token={token}
-          organizationId={account.data.organizationId}
-        />
+        <section className="recruiter-panel recruiter-section">
+          <h2>Organization access</h2>
+          <p>
+            You’re signed in as{" "}
+            {account.data.role === "admin" ? "an administrator" : "a member"} of
+            your organization.
+          </p>
+          <p className="text-muted-foreground">
+            The shared candidate directory and resume tools are available to the
+            talent pool operator.
+          </p>
+        </section>
       )}
     </>
   )

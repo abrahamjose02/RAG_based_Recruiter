@@ -118,17 +118,18 @@ Base path: `/api/v1`. Successful responses use `{ "success": true, "data": ... }
 | Method | Path | Auth | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/health` | No | Process health. |
-| `POST` | `/organization` | No | Create a staff organization. |
+| `POST` | `/organization` | Operator admin | Create a staff organization. |
 | `GET` | `/organization` | No | List organizations. |
 | `GET` | `/organization/:id` | No | Read one organization. |
-| `PATCH` | `/organization/:id` | No | Update an organization. |
-| `DELETE` | `/organization/:id` | No | Delete an organization. |
-| `POST` | `/recruiters/register/code` | No | Email a short-lived verification code to a `@company.ai` mailbox. |
-| `POST` | `/recruiters/register` | Verification code | Verify the mailbox and create a recruiter in the configured staff organization. |
+| `PATCH` | `/organization/:id` | Organization admin | Update an organization. |
+| `DELETE` | `/organization/:id` | Organization admin | Delete an organization. |
+| `POST` | `/recruiters/register/organization` | No | Look up the organization by work email domain. |
+| `POST` | `/recruiters/register/code` | No | Generate a temporary OTP and print it in the development backend console. |
+| `POST` | `/recruiters/register` | Verification code | Validate the development OTP and create or join the organization for its domain. |
 | `POST` | `/recruiters/login` | No | Returns a JWT and the recruiter. |
 | `GET` | `/recruiters/me` | JWT | Current recruiter. |
 | `GET` | `/recruiters` | JWT | List recruiters. |
-| `DELETE` | `/recruiters/:id` | JWT | Deactivate a recruiter. |
+| `DELETE` | `/recruiters/:id` | Organization admin | Deactivate a recruiter. |
 | `GET` | `/candidates` | JWT | Paginated candidate list. |
 | `GET` | `/candidates/:id` | JWT | One candidate. |
 | `POST` | `/candidates` | JWT | Create a candidate by hand. |
@@ -143,11 +144,15 @@ Send the token as `Authorization: Bearer <token>`.
 
 ### Enable staff sign-up
 
-1. Create or find the staff organization using `/api/v1/organization`.
-2. Set `STAFF_SIGNUP_ORGANIZATION_ID` to its MongoDB `_id` in `backend/.env`. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `STAFF_SIGNUP_FROM_EMAIL` using your SMTP provider’s settings and an authorized sender address. Port `587` uses required STARTTLS. Port `465` uses TLS from connection start. For a trusted SMTP relay that needs no SMTP login, leave both credential fields blank.
-3. Open `/staff`, select **Sign up**, and request a code using a `@company.ai` mailbox. Enter the emailed code, your name, and a password to complete sign-up.
+1. Run the backend in development mode with `npm --prefix backend run dev`.
+2. On `/staff`, enter your name, work email, and password. New organizations require a name, an HTTP or HTTPS website on the email domain, an industry, and a description. Existing organizations only prompt for missing or invalid information.
+3. Enter the six-digit OTP printed in the backend terminal. It expires after ten minutes, allows five incorrect attempts, and is cleared after a successful registration or a server restart. Console OTPs do not establish mailbox ownership, so signup is disabled when `NODE_ENV=production`.
 
-Passwords need at least eight characters, one uppercase letter, and one number. The server assigns the recruiter role and organization. Existing recruiter accounts can continue signing in.
+The first recruiter in an organization is its administrator. Later sign-ups are members (the API role is `recruiter`).
+
+The backend matches the exact email domain. Older records without a stored domain can match by the exact website hostname, with an optional `www.` prefix. If multiple legacy records match, resolve them in the database before signing up. MongoDB must support transactions (Atlas, a replica set, or a sharded cluster).
+
+Set `TALENT_POOL_ORGANIZATION_ID` to the organization that runs the existing candidate and resume workspace. `STAFF_SIGNUP_ORGANIZATION_ID` remains a fallback for older configurations. Other organizations can sign up and sign in. Their accounts have organization membership and the shared talent tools stay restricted to the operator. Public search remains available.
 
 Resume ingest expects extracted text, not a file upload. PDF and DOCX mime types are accepted, each file up to 10 MB, and each batch up to 25 documents. A resume with no indexed chunks stays `parsed`. Candidate directory records are managed separately.
 

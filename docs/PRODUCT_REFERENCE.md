@@ -34,11 +34,11 @@
 | Route | Access | Workflow |
 | --- | --- | --- |
 | `/` | Anonymous | Search with a 3–2,000 character query. Read the answer alongside the ranked matches and open a profile in a side overlay. The UI displays professional profile fields. The search API also returns email and phone when available. |
-| `/staff` | Recruiter JWT for workspace data | Sign up with a verified `@company.ai` mailbox, sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
+| `/staff` | Recruiter JWT for workspace data | Use a development OTP to create or join the matching work-email organization, sign in, switch between Candidates and Resumes, and sign out. The app stores the session in browser local storage and checks `GET /recruiters/me` when opening the workspace. |
 | `/staff` · Candidates | Recruiter JWT | Filter and paginate the directory, view profiles and linked source resumes, and create, edit, or delete a candidate. |
 | `/staff` · Resumes | Recruiter JWT | Select PDF or DOCX files, review or correct extracted text, submit manifests, and inspect processing status and parsed details. History can show the signed-in recruiter's submissions or all submissions. |
 
-The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Self-service sign-up uses a code emailed through Nodemailer over SMTP. The backend binds the code to the address and configured staff organization and assigns the recruiter role.
+The app uses Next.js App Router, React, Tailwind CSS, and TanStack Query. Development signup prints a six-digit OTP in the backend console. The backend binds the OTP to the signup address and resolves the organization by exact domain during registration. New organizations require a name, matching website, industry, and description. Existing records prompt for missing or invalid details. Console OTP signup is disabled in production. The first recruiter becomes an admin and later recruiters join as members.
 
 ## 3. Domain objects
 
@@ -67,8 +67,9 @@ All paths below are relative to `/api/v1`. Responses use a JSON envelope with `s
 | `GET /candidates/:id`, `PATCH /candidates/:id`, `DELETE /candidates/:id` | JWT | Read, update, or delete a directory record |
 | `POST /resumes` | JWT | Accepts one to 25 JSON document manifests and starts ingestion |
 | `GET /resumes`, `GET /resumes/:id` | JWT | Paginated history and resume details. The list supports `mine`, `candidateId`, and `recruiterId`. |
-| `POST /recruiters/register/code`, `POST /recruiters/register` | Public with mailbox verification | Request a code and create a recruiter for the configured staff organization |
-| `/organization` CRUD | Public | Organization provisioning exposed by the current API |
+| `POST /recruiters/register/code`, `POST /recruiters/register` | Public in development with a console OTP | Request a code and create or join the organization for its email domain |
+| `POST /recruiters/register/organization` | Public | Check whether the work email domain already has an organization |
+| `/organization` writes | Organization admin | Update or delete the admin’s organization. The operator admin can create legacy records. |
 | `GET /recruiters`, `DELETE /recruiters/:id` | JWT | Organization-scoped recruiter lookup and deactivation |
 
 ## 5. Resume ingestion and indexing
@@ -124,3 +125,7 @@ Multiple resumes for one person can appear as separate results. Changes to candi
 - **2026-11-26** — Added public search and recruiter screens, browser text extraction, candidate management, and resume history. Updated the reference to match the resume-based search and current indexing behavior.
 
 - **2026-11-26** — Added staff signup with verified `@company.ai` email addresses and server-assigned recruiter access.
+
+- **2026-11-27** — Recruiter signup resolves organizations by domain, supports organization creation after OTP validation, and assigns admin or member access. Candidate and resume APIs are restricted to the configured talent-pool operator.
+
+- **2026-11-27** — Required complete organization details and replaced SMTP delivery with temporary console OTPs for development signup.

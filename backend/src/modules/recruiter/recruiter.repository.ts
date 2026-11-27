@@ -1,12 +1,27 @@
 import { RecruiterModel, type RecruiterDocument } from "./recruiter.model";
 import type { CreateRecruiterInput } from "./recruiter.schema";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, type ClientSession }
+    from "mongoose";
+import type { RecruiterRole } from "./recruiter.types";
+
 
 class RecruiterRepository{
-    async create(data:Omit<CreateRecruiterInput, "verificationCode"> & { organizationId: string; role: "recruiter"; verifiedSignupEmail: string }):Promise<RecruiterDocument>{
+    async initialize() {
         await RecruiterModel.init()
-        const recruiter = await RecruiterModel.create(JSON.parse(JSON.stringify(data)))
-        return recruiter
+    }
+
+    async hasOrganizationRecruiters(organizationId: string, session: ClientSession) {
+        return Boolean(await RecruiterModel.exists({ organizationId }).session(session))
+    }
+
+    async create(
+        data: Omit<CreateRecruiterInput, "verificationCode" | "organization"> & {
+            organizationId: string; role: RecruiterRole; verifiedSignupEmail: string; foundingOrganizationId?: string
+        },
+        session: ClientSession,
+    ): Promise<RecruiterDocument> {
+        const [recruiter] = await RecruiterModel.create([data], { session })
+        return recruiter!
     }
 
     async findById(id:string):Promise<RecruiterDocument | null>{

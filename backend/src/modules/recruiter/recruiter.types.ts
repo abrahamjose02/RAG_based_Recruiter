@@ -8,6 +8,7 @@ export interface Recruiter{
     organizationId:Types.ObjectId;
     email:string;
     verifiedSignupEmail?: string;
+    foundingOrganizationId?: Types.ObjectId;
     firstName:string;
     lastName:string;
     password:string;

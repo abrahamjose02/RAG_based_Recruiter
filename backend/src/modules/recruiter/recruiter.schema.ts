@@ -1,8 +1,9 @@
 import z from "zod"
+import { organizationDetailsSchema } from "../organization/organization.schema"
 
 const staffEmail = z.string().trim().toLowerCase().email("Invalid email address")
-    .refine((email) => email.split("@").at(-1) === "company.ai", {
-        message: "Use your @company.ai work email",
+    .refine((email) => email.slice(email.lastIndexOf("@") + 1).includes("."), {
+        message: "Enter a work email with a valid domain",
     })
 
 export const signupEmailSchema = z.object({ body: z.object({ email: staffEmail }) })
@@ -17,7 +18,8 @@ export const createRecruiterSchema = z.object({
             .regex(/[A-Z]/, "Password must contain an uppercase letter")
             .regex(/[0-9]/, "Password must contain a number")
             .refine((password) => Buffer.byteLength(password, "utf8") <= 72, "Password is too long"),
-        verificationCode: z.string().trim().min(1, "Enter the code from your email").max(512),
+        organization: organizationDetailsSchema.partial().optional(),
+        verificationCode: z.string().trim().regex(/^\d{6}$/, "Enter the six-digit OTP"),
     }),
 })
 
