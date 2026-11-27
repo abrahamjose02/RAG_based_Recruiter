@@ -80,8 +80,8 @@ export function TalentSearch() {
             <br className="hidden sm:inline" /> <span>you have in mind.</span>
           </h1>
           <p>
-            Describe the role, skills, or experience you need. Search the
-            YMinds.ai talent pool in your own words.
+            Describe the role, skills, or experience you need to search the
+            talent pool.
           </p>
         </div>
         <div className="talent-controls">
@@ -138,7 +138,6 @@ export function TalentSearch() {
                 key={example}
                 type="button"
                 variant="outline"
-                className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                 onClick={() => setQuery(example)}
               >
                 <Icon aria-hidden="true" /> {label}

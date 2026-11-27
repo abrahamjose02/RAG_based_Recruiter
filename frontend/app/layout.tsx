@@ -3,9 +3,8 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 
 export const metadata: Metadata = {
-  title: "Recruiter AI | YMinds.ai",
-  description:
-    "Search the YMinds.ai talent pool by skills, experience, and location.",
+  title: "Recruiter AI",
+  description: "Search the talent pool by skills, experience, and location.",
 }
 
 export default function RootLayout({
@@ -14,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" suppressHydrationWarning className="antialiased">
+    <html lang="en" suppressHydrationWarning className="light antialiased">
       <body>
         <ThemeProvider>{children}</ThemeProvider>
       </body>

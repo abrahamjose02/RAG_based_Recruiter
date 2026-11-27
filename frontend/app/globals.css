@@ -192,30 +192,30 @@
   .talent-search { @apply mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-8 sm:pt-9; }
 
   .talent-stage {
-    @apply relative isolate grid gap-7 overflow-hidden rounded-3xl border border-white/10 px-4 py-10 sm:px-10 sm:py-16;
+    @apply relative isolate grid gap-7 overflow-hidden rounded-3xl border border-violet-200/70 px-4 py-10 sm:px-10 sm:py-16;
     background:
-      radial-gradient(ellipse at 10% 115%, #633991, transparent 45%),
-      radial-gradient(ellipse at 88% 125%, #693c95, transparent 55%),
-      linear-gradient(180deg, var(--talent-plum) 35%, var(--talent-violet) 100%);
+      radial-gradient(ellipse at 10% 115%, #ead8fa, transparent 55%),
+      radial-gradient(ellipse at 88% 115%, #e4d7fb, transparent 60%),
+      linear-gradient(180deg, #fcfaff, #f3eafb);
   }
 
   .talent-stage::before {
     @apply pointer-events-none absolute inset-0 -z-10;
     content: "";
-    background-image: radial-gradient(circle, rgb(229 191 255 / 32%) 0.75px, transparent 1.1px);
+    background-image: radial-gradient(circle, rgb(101 60 147 / 23%) 0.75px, transparent 1.1px);
     background-size: 5px 5px;
     mask-image: radial-gradient(ellipse 80% 68% at 50% 115%, black, transparent 95%);
   }
 
   .talent-intro { @apply mx-auto grid max-w-2xl gap-4 text-center; }
-  .talent-intro h1 { @apply text-balance text-4xl leading-[1.06] font-semibold tracking-[-0.055em] text-white sm:text-6xl lg:text-7xl; }
-  .talent-intro h1 span { color: #e5cdf8; }
-  .talent-intro p { @apply mx-auto max-w-md text-pretty text-base leading-relaxed text-[#eee2f5]; }
+  .talent-intro h1 { @apply text-balance text-4xl leading-[1.06] font-semibold tracking-[-0.055em] text-foreground sm:text-6xl lg:text-7xl; }
+  .talent-intro h1 span { color: var(--talent-ink); }
+  .talent-intro p { @apply mx-auto max-w-md text-pretty text-base leading-relaxed text-muted-foreground; }
   .talent-controls { @apply mx-auto grid w-full max-w-2xl min-w-0 gap-4; }
 
   .talent-composer {
     @apply grid gap-3 rounded-3xl border bg-card p-4 sm:p-5;
-    box-shadow: 0 18px 42px -18px rgb(17 8 27 / 65%), 0 0 0 4px rgb(237 217 251 / 18%);
+    box-shadow: 0 18px 42px -18px rgb(70 37 103 / 28%), 0 0 0 4px rgb(255 255 255 / 45%);
   }
 
   .talent-composer label svg { color: var(--talent-ink); }
