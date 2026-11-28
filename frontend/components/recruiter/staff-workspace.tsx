@@ -27,7 +27,13 @@ export function StaffWorkspace() {
   const { loading, session } = useRecruiterSession()
 
   return (
-    <main className="recruiter-container staff-main">
+    <main
+      className={
+        session
+          ? "staff-main staff-main-workspace"
+          : "recruiter-container staff-main"
+      }
+    >
       {loading ? (
         <p role="status">Opening workspace…</p>
       ) : session ? (
@@ -411,13 +417,18 @@ function AuthenticatedWorkspace({ token }: { token: string }) {
     clearSession()
   }
 
-  if (account.isPending) return <p role="status">Checking your session…</p>
+  if (account.isPending)
+    return (
+      <p className="recruiter-container py-8" role="status">
+        Checking your session…
+      </p>
+    )
   if (account.isError) {
     const invalid =
       account.error instanceof ApiError &&
       [401, 403, 404].includes(account.error.status)
     return (
-      <section className="recruiter-panel recruiter-section">
+      <section className="recruiter-panel recruiter-section mx-4 my-6 sm:mx-6">
         <h1>Staff workspace</h1>
         <p role="alert">
           {invalid

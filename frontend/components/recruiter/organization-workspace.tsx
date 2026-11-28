@@ -44,8 +44,8 @@ export function OrganizationWorkspace({
   const current = sections.find((item) => item.id === section)!
 
   return (
-    <div className="grid min-w-0 gap-6 md:grid-cols-[14rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="recruiter-panel grid gap-4 self-start p-3 md:sticky md:top-5">
+    <div className="grid w-full min-w-0 md:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
+      <aside className="recruiter-panel mx-4 mt-4 flex min-w-0 flex-col gap-4 p-3 md:sticky md:top-0 md:mx-0 md:mt-0 md:min-h-[calc(100svh-4.5rem-1px)] md:self-start md:rounded-none md:border-0 md:border-r md:shadow-none">
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b px-2 pb-3">
           <span className="brand-icon">
             <Building2 size={19} aria-hidden="true" />
@@ -74,7 +74,7 @@ export function OrganizationWorkspace({
                 key={id}
                 type="button"
                 variant={section === id ? "secondary" : "ghost"}
-                className="h-10 justify-start gap-2 px-2.5"
+                className="h-auto min-h-10 justify-start gap-2 px-2.5 text-left whitespace-normal"
                 aria-current={section === id ? "page" : undefined}
                 onClick={() => setSection(id)}
               >
@@ -82,22 +82,30 @@ export function OrganizationWorkspace({
               </Button>
             ))}
         </nav>
-        <div className="grid gap-3 border-t px-2 pt-3 [overflow-wrap:anywhere]">
-          <div>
-            <p className="font-medium">{personalName}</p>
-            <p className="text-sm text-muted-foreground">{role}</p>
+        <footer className="mt-auto grid gap-3 border-t px-2 pt-4">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+            <span
+              className="grid size-8 place-items-center rounded-full bg-violet-100 text-violet-800"
+              aria-hidden="true"
+            >
+              <UserRound size={16} />
+            </span>
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="text-sm font-medium">{personalName}</p>
+              <p className="text-sm text-muted-foreground">{role}</p>
+            </div>
           </div>
           <Button
             variant="outline"
-            className="justify-self-start"
+            className="w-full justify-start"
             onClick={onSignOut}
           >
             <LogOut aria-hidden="true" /> Sign out
           </Button>
-        </div>
+        </footer>
       </aside>
       <section
-        className="grid min-w-0 content-start gap-5"
+        className="grid min-w-0 content-start gap-5 px-4 py-6 sm:px-6 md:py-9 lg:px-8"
         aria-labelledby="organization-section"
       >
         <h1 id="organization-section">{current.label}</h1>

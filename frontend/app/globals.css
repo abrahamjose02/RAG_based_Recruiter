@@ -171,6 +171,7 @@
     background-size: .65rem .55rem;
   }
   .staff-main { @apply grid gap-6 py-9 sm:py-12; }
+  .staff-main-workspace { @apply py-0; }
   .staff-main h1 { @apply text-4xl font-semibold tracking-tight sm:text-5xl; }
 }
 
