@@ -1,13 +1,6 @@
 "use client"
 
-import {
-  useId,
-  useState,
-  useSyncExternalStore,
-  type ComponentProps,
-  type FormEvent,
-} from "react"
-import { QueryClientProvider, useQuery } from "@tanstack/react-query"
+import { useId, useState, type ComponentProps, type FormEvent } from "react"
 import {
   Eye,
   EyeOff,
@@ -20,37 +13,25 @@ import {
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api"
 import {
-  getCurrentRecruiter,
   loginRecruiter,
   lookupSignupOrganization,
   type SignupOrganization,
   registerRecruiter,
   requestSignupCode,
 } from "@/lib/auth-api"
-import { makeQueryClient } from "@/lib/query-client"
-import {
-  clearSession,
-  readSession,
-  sessionSnapshot,
-  subscribeToSession,
-  writeSession,
-} from "@/lib/session"
+import { clearSession, writeSession } from "@/lib/session"
 import { OrganizationWorkspace } from "./organization-workspace"
+import { useRecruiterAccount, useRecruiterSession } from "./session-provider"
 
 export function StaffWorkspace() {
-  const snapshot = useSyncExternalStore(
-    subscribeToSession,
-    sessionSnapshot,
-    () => undefined
-  )
-  const session = snapshot ? readSession() : null
+  const { loading, session } = useRecruiterSession()
 
   return (
     <main className="recruiter-container staff-main">
-      {snapshot === undefined ? (
+      {loading ? (
         <p role="status">Opening workspace…</p>
       ) : session ? (
-        <SessionWorkspace key={session.token} token={session.token} />
+        <AuthenticatedWorkspace key={session.token} token={session.token} />
       ) : (
         <StaffAuth />
       )}
@@ -423,21 +404,8 @@ function PasswordField({
   )
 }
 
-function SessionWorkspace({ token }: { token: string }) {
-  const [client] = useState(makeQueryClient)
-  return (
-    <QueryClientProvider client={client}>
-      <AuthenticatedWorkspace token={token} />
-    </QueryClientProvider>
-  )
-}
-
 function AuthenticatedWorkspace({ token }: { token: string }) {
-  const account = useQuery({
-    queryKey: ["staff-account", token],
-    queryFn: () => getCurrentRecruiter(token),
-    retry: false,
-  })
+  const account = useRecruiterAccount(token)
 
   function signOut() {
     clearSession()
