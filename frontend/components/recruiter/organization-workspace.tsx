@@ -44,8 +44,8 @@ export function OrganizationWorkspace({
   const current = sections.find((item) => item.id === section)!
 
   return (
-    <div className="grid w-full min-w-0 md:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
-      <aside className="recruiter-panel mx-4 mt-4 flex min-w-0 flex-col gap-4 p-3 md:sticky md:top-0 md:mx-0 md:mt-0 md:min-h-[calc(100svh-4.5rem-1px)] md:self-start md:rounded-none md:border-0 md:border-r md:shadow-none">
+    <div className="grid w-full min-w-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,17fr)]">
+      <aside className="recruiter-panel mx-4 mt-4 flex min-w-0 flex-col gap-4 p-3 lg:sticky lg:top-0 lg:mx-0 lg:mt-0 lg:min-h-[calc(100svh-4.5rem-1px)] lg:self-start lg:rounded-none lg:border-0 lg:border-r lg:shadow-none">
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b px-2 pb-3">
           <span className="brand-icon">
             <Building2 size={19} aria-hidden="true" />
@@ -63,7 +63,7 @@ export function OrganizationWorkspace({
         </div>
         <nav
           aria-label="Organization workspace"
-          className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2 md:grid-cols-1"
+          className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2 lg:grid-cols-1"
         >
           {sections
             .filter(
@@ -82,8 +82,8 @@ export function OrganizationWorkspace({
               </Button>
             ))}
         </nav>
-        <footer className="mt-auto grid gap-3 border-t px-2 pt-4">
-          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+        <footer className="mt-auto grid min-w-0 gap-2 border-t pt-3">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 rounded-lg bg-violet-50/70 px-2.5 py-2.5">
             <span
               className="grid size-8 place-items-center rounded-full bg-violet-100 text-violet-800"
               aria-hidden="true"
@@ -91,13 +91,18 @@ export function OrganizationWorkspace({
               <UserRound size={16} />
             </span>
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="text-sm font-medium">{personalName}</p>
-              <p className="text-sm text-muted-foreground">{role}</p>
+              <p className="text-sm leading-tight font-semibold">
+                {personalName}
+              </p>
+              <p className="mt-0.5 text-sm leading-tight text-muted-foreground">
+                {role}
+              </p>
             </div>
           </div>
           <Button
+            type="button"
             variant="outline"
-            className="w-full justify-start"
+            className="h-10 w-full justify-start gap-2 px-2.5 text-left hover:border-violet-200 hover:bg-violet-50"
             onClick={onSignOut}
           >
             <LogOut aria-hidden="true" /> Sign out
